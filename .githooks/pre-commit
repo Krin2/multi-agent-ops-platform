@@ -1,0 +1,5 @@
+#!/bin/sh
+# Bloquea el commit si el índice contiene algo que parece una credencial.
+# Se activa con: git config core.hooksPath .githooks   (ver scripts/setup-hooks.ps1)
+if command -v python >/dev/null 2>&1; then PY=python; else PY=python3; fi
+exec "$PY" scripts/check_secrets.py --staged

@@ -1,0 +1,41 @@
+# --- Secretos y configuración local (nunca se versionan) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Datos y estado local generados en ejecución ---
+data/cache/
+data/chroma/
+data/vectorstore/
+vectorstore/
+.cache/
+*.sqlite
+*.sqlite3
+*.db
+
+# --- Editor / sistema operativo ---
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+
+# --- Notebooks ---
+.ipynb_checkpoints/
