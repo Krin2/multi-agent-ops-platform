@@ -57,7 +57,8 @@ class GenerationParams(BaseModel):
 
     prompt: str = Field(min_length=1, description="Texto de la consulta")
     system_prompt: str | None = Field(default=None, description="Instrucción de sistema")
-    temperature: float = Field(default=1.0, ge=0.0, le=2.0)
+    # None = no se envía y rige el valor por defecto del modelo (algunos no admiten otro).
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     max_tokens: int = Field(default=512, gt=0, le=4096)
     top_p: float | None = Field(default=None, gt=0.0, le=1.0)
 
