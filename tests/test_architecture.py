@@ -14,7 +14,7 @@ PACKAGE = "ops_platform"
 SRC = Path(__file__).resolve().parents[1] / "src" / PACKAGE
 
 # Módulos base: cualquier capa puede importarlos.
-BASE = {"settings", "errors", "logging_config"}
+BASE = {"settings", "errors", "logging_config", "retry"}
 
 ALLOWED: dict[str, set[str]] = {
     "infra": set(),

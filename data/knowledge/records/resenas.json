@@ -1,0 +1,152 @@
+[
+  {
+    "id": "RES-AROMA-1",
+    "title": "Reseña de cliente sobre la cafetera Aroma X",
+    "text": "Excelente cafetera, el café sale delicioso y es muy fácil de limpiar.",
+    "category": "resena",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-AROMA-2",
+    "title": "Reseña de cliente sobre la cafetera Aroma X",
+    "text": "Me encanta, es rápida y silenciosa. La recomiendo.",
+    "category": "resena",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-AROMA-3",
+    "title": "Reseña de cliente sobre la cafetera Aroma X",
+    "text": "La jarra llegó rota y el soporte fue lento. Una mala experiencia.",
+    "category": "resena",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-AROMA-4",
+    "title": "Reseña de cliente sobre la cafetera Aroma X",
+    "text": "Buena calidad por el precio, estoy conforme.",
+    "category": "resena",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-AROMA-5",
+    "title": "Reseña de cliente sobre la cafetera Aroma X",
+    "text": "No es silenciosa y gotea un poco al servir.",
+    "category": "resena",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-GRANO-1",
+    "title": "Reseña de cliente sobre el molinillo Grano M",
+    "text": "Hace demasiado ruido y el motor se calienta. Decepcionante.",
+    "category": "resena",
+    "product": "Molinillo Grano M",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-GRANO-2",
+    "title": "Reseña de cliente sobre el molinillo Grano M",
+    "text": "Muele bien y es compacto.",
+    "category": "resena",
+    "product": "Molinillo Grano M",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-GRANO-3",
+    "title": "Reseña de cliente sobre el molinillo Grano M",
+    "text": "Se rompió a la semana, pésimo producto.",
+    "category": "resena",
+    "product": "Molinillo Grano M",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-TERMO-1",
+    "title": "Reseña de cliente sobre el termo Calor T",
+    "text": "Mantiene el café caliente todo el día. Muy buen termo.",
+    "category": "resena",
+    "product": "Termo Calor T",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-TERMO-2",
+    "title": "Reseña de cliente sobre el termo Calor T",
+    "text": "Excelente calidad y cierre hermético, lo recomiendo.",
+    "category": "resena",
+    "product": "Termo Calor T",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-TERMO-3",
+    "title": "Reseña de cliente sobre el termo Calor T",
+    "text": "Buen producto, aunque la tapa es algo difícil de abrir.",
+    "category": "resena",
+    "product": "Termo Calor T",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-BALANZA-1",
+    "title": "Reseña de cliente sobre la balanza Precisa B",
+    "text": "Precisa y rápida, ideal para preparar café. Me encanta.",
+    "category": "resena",
+    "product": "Balanza Precisa B",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-BALANZA-2",
+    "title": "Reseña de cliente sobre la balanza Precisa B",
+    "text": "Excelente balanza, la batería dura muchísimo.",
+    "category": "resena",
+    "product": "Balanza Precisa B",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-BALANZA-3",
+    "title": "Reseña de cliente sobre la balanza Precisa B",
+    "text": "Muy buena por el precio, estoy conforme.",
+    "category": "resena",
+    "product": "Balanza Precisa B",
+    "tags": [
+      "reseña"
+    ]
+  },
+  {
+    "id": "RES-BALANZA-4",
+    "title": "Reseña de cliente sobre la balanza Precisa B",
+    "text": "La pantalla es pequeña y se ve poco con luz fuerte.",
+    "category": "resena",
+    "product": "Balanza Precisa B",
+    "tags": [
+      "reseña"
+    ]
+  }
+]

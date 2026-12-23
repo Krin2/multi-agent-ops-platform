@@ -12,6 +12,11 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "pinecone[asyncio]==7.3.0",
+    "chromadb==1.5.9",
+    "tiktoken==0.14.0",
+    "pypdf==7.1.1",
+    "langchain-text-splitters==1.2.0",
     "openai==3.55.1",
     "anthropic==2.25.0",
     "langchain-core==1.8.3",
@@ -23,6 +28,7 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
+    "fpdf2==2.9.0",
     "ruff==0.17.6",
 ]
 
@@ -32,6 +38,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: requiere un servicio externo (Chroma, Redis); se omite si no está disponible"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 
@@ -49,3 +56,5 @@ ignore = ["S101"]
 "tests/**" = ["S105", "S106"]
 # El escáner invoca git a propósito, con argumentos propios.
 "scripts/**" = ["S603", "S607"]
+# Textos de ejemplo del catálogo: líneas largas a propósito.
+"scripts/make_supplier_catalog.py" = ["E501"]
