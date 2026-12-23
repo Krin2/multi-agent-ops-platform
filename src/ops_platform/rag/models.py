@@ -28,3 +28,12 @@ class ScoredChunk(Chunk):
 
     score: float
     backend: str = ""
+
+
+class VectorResult(BaseModel):
+    """Resultado de la rama vectorial: los chunks, qué almacén respondió y qué se degradó."""
+
+    chunks: list[ScoredChunk]
+    backend: str
+    degraded: bool = False
+    notes: list[str] = Field(default_factory=list)

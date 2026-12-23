@@ -126,3 +126,16 @@ Lectura de los resultados:
 - **El rerank mejora el orden** (MRR 0,92 frente a 0,88) y es la configuración con mejor ranking, a cambio de unos 420 ms más y de consumir cuota. Por eso es opcional.
 - **Las dos preguntas sin acierto son comparativas** ("¿qué producto tiene las ventas en caída?", "¿qué producto crece más rápido?"). No se responden recuperando un fragmento, sino comparando las ventas de varios productos: es trabajo del agente analista, no del recuperador.
 - La BM25 es casi instantánea, lo que la hace útil como respaldo cuando fallan los embeddings.
+## Resiliencia de la recuperación
+
+`ResilientVectorSearch` (`rag/resilience.py`) envuelve la rama vectorial:
+
+| Fallo | Comportamiento |
+|---|---|
+| Pinecone falla | 3 intentos con espera exponencial; después consulta Chroma (mismos datos). El resultado indica `degraded=True` y el almacén que respondió. |
+| Almacén caído | Se omite durante un periodo de enfriamiento (30 s) para no pagar 3 intentos en cada consulta; luego se reintenta y se vuelve a preparar. |
+| Error de configuración | No se reintenta (`ConfigurationError`). |
+| Embeddings no disponibles | En modo `hybrid` la búsqueda responde solo con BM25 (`degraded=True`, nota `vector_unavailable`). En modo `vector` se propaga el error. |
+| Todos los almacenes caídos | `ProviderUnavailableError`; en `hybrid` degrada a BM25. |
+
+Verificado en vivo: con una clave de OpenAI inválida la búsqueda híbrida devuelve resultados BM25 marcados como degradados.
