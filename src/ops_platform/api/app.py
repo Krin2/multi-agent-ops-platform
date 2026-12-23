@@ -2,17 +2,22 @@
 
 Ningún endpoint ejecuta el grafo ni llama al LLM: solo hablan con Redis (cliente asíncrono), así
 que el event loop nunca se bloquea. El trabajo lo hace `ops_platform.worker` en otro proceso.
+
+Roles: `user` envía y ve sus tareas; `admin` ve todas y aprueba acciones críticas.
 """
 
 from __future__ import annotations
 
 import uuid
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.security import OAuth2PasswordRequestForm
 from redis.exceptions import RedisError
 
+from ops_platform.api.deps import AdminOnly, CurrentUser, get_store, get_users
 from ops_platform.api.schemas import (
     ApprovalAccepted,
     ApprovalRequest,
@@ -20,22 +25,29 @@ from ops_platform.api.schemas import (
     TaskAccepted,
     TaskRequest,
 )
+from ops_platform.auth import UserStore, create_token, demo_accounts, seed_demo_users
+from ops_platform.auth.models import DemoAccount, LoginRequest, TokenResponse
+from ops_platform.errors import AuthenticationError, ConfigurationError
 from ops_platform.infra import Job, JobStore, QueueMessage, Status, create_redis
 from ops_platform.settings import Settings, get_settings
 
 
-def create_app(store: JobStore | None = None, settings: Settings | None = None) -> FastAPI:
-    """En las pruebas se inyecta un `JobStore` sobre fakeredis."""
+def create_app(
+    store: JobStore | None = None,
+    settings: Settings | None = None,
+    users: UserStore | None = None,
+) -> FastAPI:
+    """En las pruebas se inyectan `store` y `users` sobre fakeredis."""
+    cfg = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         redis = None
         if store is None:
-            cfg = settings or get_settings()
             redis = create_redis(cfg)
             app.state.store = JobStore(redis, cfg.job_ttl_seconds, cfg.lease_seconds)
-        else:
-            app.state.store = store
+            app.state.users = UserStore(redis)
+        await seed_demo_users(app.state.users, cfg)
         yield
         if redis is not None:
             await redis.aclose()
@@ -46,53 +58,112 @@ def create_app(store: JobStore | None = None, settings: Settings | None = None) 
         description="Encola tareas para un equipo de agentes y consulta su estado.",
         lifespan=lifespan,
     )
-
+    app.state.settings = cfg
     if store is not None:  # disponible aunque el cliente de prueba no ejecute el lifespan
         app.state.store = store
+        app.state.users = users or UserStore(store.redis)
 
     @app.exception_handler(RedisError)
     async def redis_unavailable(request: Request, error: RedisError) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": "Redis no disponible."})
 
-    def jobs(request: Request) -> JobStore:
-        return request.app.state.store
+    @app.exception_handler(ConfigurationError)
+    async def misconfigured(request: Request, error: ConfigurationError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": "Servicio mal configurado."})
 
-    @app.post("/tasks", status_code=202, response_model=TaskAccepted)
-    async def create_task(body: TaskRequest, request: Request) -> TaskAccepted:
+    # --- Autenticación ---
+
+    async def login(users_: UserStore, email: str, password: str) -> TokenResponse:
+        try:
+            user = await users_.authenticate(email, password)
+        except AuthenticationError as error:
+            raise HTTPException(401, str(error), headers={"WWW-Authenticate": "Bearer"}) from error
+        token, expires_in = create_token(user, cfg)
+        return TokenResponse(access_token=token, role=user.role, expires_in=expires_in)
+
+    @app.post("/auth/login", response_model=TokenResponse, tags=["auth"])
+    async def auth_login(
+        body: LoginRequest, users_: Annotated[UserStore, Depends(get_users)]
+    ) -> TokenResponse:
+        return await login(users_, body.email, body.password)
+
+    @app.post("/auth/token", response_model=TokenResponse, tags=["auth"], include_in_schema=False)
+    async def auth_token(
+        form: Annotated[OAuth2PasswordRequestForm, Depends()],
+        users_: Annotated[UserStore, Depends(get_users)],
+    ) -> TokenResponse:
+        """Flujo OAuth2 de contraseña, para el botón Authorize de /docs."""
+        return await login(users_, form.username, form.password)
+
+    @app.get("/auth/demo-accounts", response_model=list[DemoAccount], tags=["auth"])
+    async def auth_demo_accounts() -> list[DemoAccount]:
+        """Cuentas de demostración para los botones de acceso rápido. Vacío si no hay."""
+        return demo_accounts(cfg)
+
+    @app.get("/auth/me", tags=["auth"])
+    async def me(principal: CurrentUser) -> dict:
+        return {"id": principal.id, "role": principal.role}
+
+    # --- Tareas ---
+
+    @app.post("/tasks", status_code=202, response_model=TaskAccepted, tags=["tasks"])
+    async def create_task(
+        body: TaskRequest,
+        principal: CurrentUser,
+        jobs: Annotated[JobStore, Depends(get_store)],
+    ) -> TaskAccepted:
         job_id = uuid.uuid4().hex
-        await jobs(request).create(job_id, body.query)
-        await jobs(request).enqueue(QueueMessage(job_id=job_id))
+        await jobs.create(job_id, body.query, owner_id=principal.id)
+        await jobs.enqueue(QueueMessage(job_id=job_id))
         return TaskAccepted(job_id=job_id, status=Status.PENDING, status_url=f"/tasks/{job_id}")
 
-    @app.get("/tasks/{job_id}", response_model=Job)
-    async def get_task(job_id: str, request: Request) -> Job:
-        job = await jobs(request).get(job_id)
-        if job is None:
+    @app.get("/tasks", response_model=list[Job], tags=["tasks"])
+    async def list_tasks(
+        principal: CurrentUser, jobs: Annotated[JobStore, Depends(get_store)], limit: int = 50
+    ) -> list[Job]:
+        """Un usuario ve solo sus tareas; el administrador, todas."""
+        owner = None if principal.is_admin else principal.id
+        return await jobs.list_jobs(owner, limit=min(max(limit, 1), 200))
+
+    async def visible_job(job_id: str, principal: CurrentUser, jobs: JobStore) -> Job:
+        job = await jobs.get(job_id)
+        # 404 (y no 403) para no revelar que el job existe a quien no es su dueño.
+        if job is None or not (principal.is_admin or job.owner_id == principal.id):
             raise HTTPException(404, "Job no encontrado.")
         return job
 
-    @app.post("/tasks/{job_id}/approve", status_code=202, response_model=ApprovalAccepted)
+    @app.get("/tasks/{job_id}", response_model=Job, tags=["tasks"])
+    async def get_task(
+        job_id: str, principal: CurrentUser, jobs: Annotated[JobStore, Depends(get_store)]
+    ) -> Job:
+        return await visible_job(job_id, principal, jobs)
+
+    @app.post(
+        "/tasks/{job_id}/approve", status_code=202, response_model=ApprovalAccepted, tags=["tasks"]
+    )
     async def approve_task(
-        job_id: str, body: ApprovalRequest, request: Request
+        job_id: str,
+        body: ApprovalRequest,
+        principal: AdminOnly,
+        jobs: Annotated[JobStore, Depends(get_store)],
     ) -> ApprovalAccepted:
-        store_ = jobs(request)
         decision = {"approved": body.approved, "comment": body.comment}
-        if await store_.get(job_id) is None:
+        if await jobs.get(job_id) is None:
             raise HTTPException(404, "Job no encontrado.")
-        moved = await store_.transition(
+        moved = await jobs.transition(
             job_id, {Status.WAITING_APPROVAL}, Status.PENDING, approval=decision
         )
         if not moved:
-            current = (await store_.get(job_id)).status
+            current = (await jobs.get(job_id)).status
             raise HTTPException(
                 409, f"El job está en {current}; solo se aprueba en WAITING_APPROVAL."
             )
-        await store_.enqueue(QueueMessage(job_id=job_id, kind="resume", decision=decision))
+        await jobs.enqueue(QueueMessage(job_id=job_id, kind="resume", decision=decision))
         return ApprovalAccepted(job_id=job_id, status=Status.PENDING, approved=body.approved)
 
-    @app.get("/health", response_model=Health)
-    async def health(request: Request) -> Health:
-        await jobs(request).ping()
-        return Health(status="ok", queue_length=await jobs(request).queue_length())
+    @app.get("/health", response_model=Health, tags=["ops"])
+    async def health(jobs: Annotated[JobStore, Depends(get_store)]) -> Health:
+        await jobs.ping()
+        return Health(status="ok", queue_length=await jobs.queue_length())
 
     return app
