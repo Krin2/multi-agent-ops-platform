@@ -68,6 +68,17 @@ class ChunkStore:
             return None
         return Manifest.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
+    def _signature(self) -> tuple[int, int] | None:
+        try:
+            stat = (self.directory / MANIFEST_FILE).stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_mtime_ns, stat.st_size
+
+    async def signature(self) -> tuple[int, int] | None:
+        """Identifica la última ingesta sin leerla: indica si hay que reconstruir un índice."""
+        return await asyncio.to_thread(self._signature)
+
     async def write(self, chunks: list[Chunk], manifest: Manifest) -> None:
         await asyncio.to_thread(self._write, chunks, manifest)
 

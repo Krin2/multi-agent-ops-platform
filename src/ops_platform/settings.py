@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     min_chunk_tokens: int = Field(default=200, ge=0)  # los chunks menores se fusionan con su vecino
     max_chunk_tokens: int = Field(default=800, ge=50)
 
+    # --- Recuperación ---
+    retrieval_top_k: int = Field(default=4, ge=1)  # chunks que recibe el agente
+    retrieval_candidates: int = Field(default=20, ge=1)  # candidatos por rama antes de fusionar
+    hybrid_vector_weight: float = Field(default=1.0, ge=0)
+    hybrid_lexical_weight: float = Field(default=1.0, ge=0)
+    rerank_enabled: bool = False
+    rerank_model: str | None = None
+    rerank_candidates: int = Field(default=10, ge=1)  # fusionados que se envían al reranker
+
     # --- Búsqueda web (opcional) ---
     tavily_api_key: SecretStr | None = None
 
