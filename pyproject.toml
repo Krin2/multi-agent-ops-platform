@@ -22,6 +22,9 @@ dependencies = [
     "langchain-core==1.8.3",
     "langchain-openai==1.8.1",
     "langchain-anthropic==1.7.11",
+    "langchain==1.5.1",
+    "langgraph==1.2.20",
+    "langchain-tavily==0.2.18",
 ]
 
 [project.optional-dependencies]
@@ -56,5 +59,7 @@ ignore = ["S101"]
 "tests/**" = ["S105", "S106"]
 # El escáner invoca git a propósito, con argumentos propios.
 "scripts/**" = ["S603", "S607"]
+# Los prompts de los agentes son texto: se leen mejor sin partir.
+"src/ops_platform/agents/**" = ["E501"]
 # Textos de ejemplo del catálogo: líneas largas a propósito.
 "scripts/make_supplier_catalog.py" = ["E501"]
