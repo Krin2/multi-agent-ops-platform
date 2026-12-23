@@ -9,7 +9,10 @@ description = "Plataforma multi-agente asíncrona: supervisor LangGraph, RAG hí
 readme = "README.md"
 requires-python = ">=3.12"
 # Las dependencias se agregan, fijadas, en cada rama que las introduce.
-dependencies = []
+dependencies = [
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -23,6 +26,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src"]
 
@@ -38,3 +42,5 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
+# El escáner invoca git a propósito, con argumentos propios.
+"scripts/**" = ["S603", "S607"]

@@ -55,7 +55,13 @@ def scan_text(label: str, text: str) -> list[str]:
             found.append(f"{label}: parece una {name}")
     for m in SENSITIVE_ASSIGN.finditer(text):
         var, value = m.group(1), m.group(2).strip("\"'")
-        if var not in ALLOWED_ASSIGN and value and not value.startswith(("<", "$", "${")):
+        is_call = "(" in value and not m.group(2).startswith(("'", '"'))  # p. ej. re.compile(...)
+        if (
+            var not in ALLOWED_ASSIGN
+            and value
+            and not is_call
+            and not value.startswith(("<", "$", "${"))
+        ):
             found.append(f"{label}: la variable {var} tiene un valor asignado")
     return found
 
