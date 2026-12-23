@@ -8,6 +8,7 @@ necesita con `Settings.require(...)` al arrancar, de modo que el error nombre la
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, SecretStr, model_validator
@@ -50,6 +51,14 @@ class Settings(BaseSettings):
     chroma_port: int = Field(default=8000, ge=1, le=65535)
     chroma_collection: str | None = None
 
+    # --- Base de conocimiento ---
+    knowledge_dir: Path = Path("data/knowledge")  # documentos fuente (md, pdf, json)
+    index_dir: Path = Path("data/index")  # chunks y manifiesto generados por la ingesta
+    chunk_size: int = Field(default=600, ge=50)  # tokens
+    chunk_overlap: int = Field(default=80, ge=0)
+    min_chunk_tokens: int = Field(default=200, ge=0)  # los chunks menores se fusionan con su vecino
+    max_chunk_tokens: int = Field(default=800, ge=50)
+
     # --- Búsqueda web (opcional) ---
     tavily_api_key: SecretStr | None = None
 
@@ -88,6 +97,14 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"MAX_STEPS={self.max_steps} necesita RECURSION_LIMIT de {needed} o más."
             )
+        return self
+
+    @model_validator(mode="after")
+    def _chunking_is_coherent(self) -> Self:
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("CHUNK_OVERLAP debe ser menor que CHUNK_SIZE.")
+        if self.max_chunk_tokens < self.chunk_size:
+            raise ValueError("MAX_CHUNK_TOKENS no puede ser menor que CHUNK_SIZE.")
         return self
 
     @property

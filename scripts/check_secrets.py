@@ -31,7 +31,7 @@ PATTERNS: dict[str, re.Pattern[str]] = {
 
 # Variables que no deben tener valor en archivos versionados.
 SENSITIVE_ASSIGN = re.compile(
-    r"^[ \t]*([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD)[A-Z0-9_]*)[ \t]*=[ \t]*([^\s#]+)",
+    r"^[ \t]*([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD)(?:_[A-Z0-9_]+)?)[ \t]*=[ \t]*([^\s#]+)",
     re.MULTILINE,
 )
 # Excepciones documentadas: cuentas demo locales de .env.example.

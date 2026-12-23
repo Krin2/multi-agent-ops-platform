@@ -1,0 +1,14 @@
+[
+  {
+    "id": "POL-STOCK",
+    "title": "Política de reposición de stock",
+    "text": "Conviene ampliar el stock de un producto cuando sus ventas crecen más de 10 por ciento entre los dos últimos trimestres, las reseñas son mayormente positivas y el stock actual no cubre la demanda esperada durante el plazo de reposición. La demanda esperada se estima con las ventas diarias promedio del último trimestre (unidades del trimestre dividido 90) multiplicadas por los días del plazo.",
+    "category": "politica",
+    "product": "General",
+    "tags": [
+      "política",
+      "reposición",
+      "criterio"
+    ]
+  }
+]

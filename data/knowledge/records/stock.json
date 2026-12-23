@@ -1,0 +1,50 @@
+[
+  {
+    "id": "STK-AROMA",
+    "title": "Stock y costos de la cafetera Aroma X",
+    "text": "Stock actual: 140 unidades. Costo de compra: 68 dólares por unidad. Precio de venta: 115 dólares. Plazo de reposición del proveedor: 45 días.",
+    "category": "stock",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "stock",
+      "costos",
+      "plazo"
+    ]
+  },
+  {
+    "id": "STK-GRANO",
+    "title": "Stock y costos del molinillo Grano M",
+    "text": "Stock actual: 260 unidades. Costo de compra: 22 dólares por unidad. Precio de venta: 39 dólares. Plazo de reposición del proveedor: 30 días.",
+    "category": "stock",
+    "product": "Molinillo Grano M",
+    "tags": [
+      "stock",
+      "costos",
+      "plazo"
+    ]
+  },
+  {
+    "id": "STK-TERMO",
+    "title": "Stock y costos del termo Calor T",
+    "text": "Stock actual: 90 unidades. Costo de compra: 14 dólares por unidad. Precio de venta: 29 dólares. Plazo de reposición del proveedor: 20 días.",
+    "category": "stock",
+    "product": "Termo Calor T",
+    "tags": [
+      "stock",
+      "costos",
+      "plazo"
+    ]
+  },
+  {
+    "id": "STK-BALANZA",
+    "title": "Stock y costos de la balanza Precisa B",
+    "text": "Stock actual: 35 unidades. Costo de compra: 18 dólares por unidad. Precio de venta: 42 dólares. Plazo de reposición del proveedor: 60 días.",
+    "category": "stock",
+    "product": "Balanza Precisa B",
+    "tags": [
+      "stock",
+      "costos",
+      "plazo"
+    ]
+  }
+]

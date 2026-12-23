@@ -1,0 +1,46 @@
+[
+  {
+    "id": "VEN-AROMA",
+    "title": "Ventas trimestrales oficiales de la cafetera Aroma X",
+    "text": "Unidades vendidas de la cafetera Aroma X según el sistema de facturación: cuarto trimestre 2025: 320; primer trimestre 2026: 355; segundo trimestre 2026: 410; tercer trimestre 2026: 486.",
+    "category": "ventas",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "ventas",
+      "facturación"
+    ]
+  },
+  {
+    "id": "VEN-GRANO",
+    "title": "Ventas trimestrales oficiales del molinillo Grano M",
+    "text": "Unidades vendidas del molinillo Grano M según el sistema de facturación: cuarto trimestre 2025: 210; primer trimestre 2026: 198; segundo trimestre 2026: 170; tercer trimestre 2026: 151.",
+    "category": "ventas",
+    "product": "Molinillo Grano M",
+    "tags": [
+      "ventas",
+      "facturación"
+    ]
+  },
+  {
+    "id": "VEN-TERMO",
+    "title": "Ventas trimestrales oficiales del termo Calor T",
+    "text": "Unidades vendidas del termo Calor T según el sistema de facturación: cuarto trimestre 2025: 150; primer trimestre 2026: 160; segundo trimestre 2026: 158; tercer trimestre 2026: 165.",
+    "category": "ventas",
+    "product": "Termo Calor T",
+    "tags": [
+      "ventas",
+      "facturación"
+    ]
+  },
+  {
+    "id": "VEN-BALANZA",
+    "title": "Ventas trimestrales oficiales de la balanza Precisa B",
+    "text": "Unidades vendidas de la balanza Precisa B según el sistema de facturación: cuarto trimestre 2025: 40; primer trimestre 2026: 65; segundo trimestre 2026: 110; tercer trimestre 2026: 190.",
+    "category": "ventas",
+    "product": "Balanza Precisa B",
+    "tags": [
+      "ventas",
+      "facturación"
+    ]
+  }
+]

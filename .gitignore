@@ -24,6 +24,7 @@ htmlcov/
 data/cache/
 data/chroma/
 data/vectorstore/
+data/index/
 vectorstore/
 .cache/
 *.sqlite

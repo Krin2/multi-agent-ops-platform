@@ -1,0 +1,13 @@
+[
+  {
+    "id": "NOTA-AROMA",
+    "title": "Estimación informal de ventas de la Aroma X",
+    "text": "Comentario de un vendedor, sin verificar contra facturación: cree que en el tercer trimestre 2026 se vendieron unas 600 cafeteras Aroma X.",
+    "category": "nota_interna",
+    "product": "Cafetera Aroma X",
+    "tags": [
+      "nota",
+      "sin verificar"
+    ]
+  }
+]
