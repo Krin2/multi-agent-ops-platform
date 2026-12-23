@@ -1,0 +1,186 @@
+[
+  {
+    "id": "q01",
+    "query": "ventas trimestrales de la Aroma X",
+    "relevant": [
+      "records/ventas/VEN-AROMA#0"
+    ]
+  },
+  {
+    "id": "q02",
+    "query": "¿cuántas balanzas se vendieron en el tercer trimestre?",
+    "relevant": [
+      "records/ventas/VEN-BALANZA#0"
+    ]
+  },
+  {
+    "id": "q03",
+    "query": "stock actual y costo de compra del molinillo",
+    "relevant": [
+      "records/stock/STK-GRANO#0"
+    ]
+  },
+  {
+    "id": "q04",
+    "query": "¿cuánto cuesta comprar cada termo al proveedor?",
+    "relevant": [
+      "records/stock/STK-TERMO#0"
+    ]
+  },
+  {
+    "id": "q05",
+    "query": "¿qué opinan los clientes del ruido del molinillo?",
+    "relevant": [
+      "records/resenas/RES-GRANO-1#0"
+    ]
+  },
+  {
+    "id": "q06",
+    "query": "reseña sobre una jarra que llegó rota",
+    "relevant": [
+      "records/resenas/RES-AROMA-3#0"
+    ]
+  },
+  {
+    "id": "q07",
+    "query": "¿cuándo conviene ampliar el stock de un producto?",
+    "relevant": [
+      "records/politicas/POL-STOCK#0"
+    ]
+  },
+  {
+    "id": "q08",
+    "query": "¿cómo se calcula la demanda esperada durante el plazo?",
+    "relevant": [
+      "records/politicas/POL-STOCK#0"
+    ]
+  },
+  {
+    "id": "q09",
+    "query": "¿quién debe aprobar una orden de reposición?",
+    "relevant": [
+      "policies/reposicion-de-stock#0"
+    ]
+  },
+  {
+    "id": "q10",
+    "query": "¿qué pasa si un administrador rechaza una orden?",
+    "relevant": [
+      "policies/reposicion-de-stock#0"
+    ]
+  },
+  {
+    "id": "q11",
+    "query": "¿en cuántos días puedo devolver un producto?",
+    "relevant": [
+      "policies/devoluciones-y-garantia#0"
+    ]
+  },
+  {
+    "id": "q12",
+    "query": "¿qué hago si el producto llegó dañado en el envío?",
+    "relevant": [
+      "policies/devoluciones-y-garantia#0"
+    ]
+  },
+  {
+    "id": "q13",
+    "query": "¿cuánto dura la garantía del molinillo?",
+    "relevant": [
+      "products/molinillo-grano-m#0",
+      "policies/devoluciones-y-garantia#0"
+    ]
+  },
+  {
+    "id": "q14",
+    "query": "¿cuántas tazas prepara la cafetera Aroma X?",
+    "relevant": [
+      "products/cafetera-aroma-x#0"
+    ]
+  },
+  {
+    "id": "q15",
+    "query": "¿por qué se calienta el motor del molinillo?",
+    "relevant": [
+      "products/molinillo-grano-m#0"
+    ]
+  },
+  {
+    "id": "q16",
+    "query": "¿el termo puede llevar bebidas gaseosas?",
+    "relevant": [
+      "products/termo-calor-t#0"
+    ]
+  },
+  {
+    "id": "q17",
+    "query": "precisión y capacidad de la balanza de café",
+    "relevant": [
+      "products/balanza-precisa-b#0"
+    ]
+  },
+  {
+    "id": "q18",
+    "query": "¿qué proveedor entrega las cafeteras y cuánto tarda?",
+    "relevant": [
+      "suppliers/proveedores#0",
+      "suppliers/catalogo-proveedores-2026#0"
+    ]
+  },
+  {
+    "id": "q19",
+    "query": "pedido mínimo del proveedor de termos",
+    "relevant": [
+      "suppliers/catalogo-proveedores-2026#0"
+    ]
+  },
+  {
+    "id": "q20",
+    "query": "¿hay alguna estimación informal de ventas sin verificar?",
+    "relevant": [
+      "records/notas/NOTA-AROMA#0"
+    ]
+  },
+  {
+    "id": "q21",
+    "query": "se habla de unas 600 cafeteras vendidas",
+    "relevant": [
+      "records/notas/NOTA-AROMA#0"
+    ]
+  },
+  {
+    "id": "q22",
+    "query": "¿qué producto tiene las ventas en caída?",
+    "relevant": [
+      "records/ventas/VEN-GRANO#0"
+    ]
+  },
+  {
+    "id": "q23",
+    "query": "¿qué producto crece más rápido?",
+    "relevant": [
+      "records/ventas/VEN-BALANZA#0"
+    ]
+  },
+  {
+    "id": "q24",
+    "query": "condiciones de pago a los proveedores",
+    "relevant": [
+      "suppliers/catalogo-proveedores-2026#0"
+    ]
+  },
+  {
+    "id": "q25",
+    "query": "reseñas de clientes de la balanza",
+    "relevant": [
+      "records/resenas/RES-BALANZA-1#0",
+      "records/resenas/RES-BALANZA-2#0",
+      "records/resenas/RES-BALANZA-3#0",
+      "records/resenas/RES-BALANZA-4#0"
+    ],
+    "where": {
+      "category": "resena",
+      "product": "Balanza Precisa B"
+    }
+  }
+]

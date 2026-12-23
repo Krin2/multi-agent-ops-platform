@@ -44,3 +44,7 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
+    # Los clientes HTTP y los SDK registran cada petición en INFO: se silencian salvo en DEBUG.
+    noisy = logging.DEBUG if level == "DEBUG" else logging.WARNING
+    for name in ("httpx", "httpcore", "openai", "anthropic", "pinecone", "chromadb"):
+        logging.getLogger(name).setLevel(noisy)
