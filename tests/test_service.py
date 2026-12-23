@@ -8,10 +8,18 @@ import pytest
 
 from conftest import make_settings
 from ops_platform.api.app import create_app
+from ops_platform.auth import seed_demo_users
 from ops_platform.infra import JobStore, QueueMessage, Status
 from ops_platform.worker.runner import run_job, worker_loop
 
 SETTINGS = make_settings(job_timeout_seconds=1, worker_concurrency=2)
+AUTH = make_settings(
+    jwt_secret="x" * 40,
+    demo_admin_email="admin@demo.local",
+    demo_admin_password="admin-pass-1",
+    demo_user_email="user@demo.local",
+    demo_user_password="user-pass-1",
+)
 
 
 class FakeGraph:
@@ -30,6 +38,10 @@ class FakeGraph:
         return self.result
 
 
+def bearer(response) -> str:
+    return "Bearer " + response.json()["access_token"]
+
+
 @pytest.fixture
 def store():
     return JobStore(fakeredis.FakeAsyncRedis(decode_responses=True), lease_seconds=1)
@@ -37,9 +49,26 @@ def store():
 
 @pytest.fixture
 async def client(store):
-    app = create_app(store)
+    app = create_app(store, AUTH)
+    await seed_demo_users(app.state.users, AUTH)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as c:
+        r = await c.post(
+            "/auth/login", json={"email": "user@demo.local", "password": "user-pass-1"}
+        )
+        c.headers["Authorization"] = bearer(r)
+        yield c
+
+
+@pytest.fixture
+async def admin(client):
+    r = await client.post(
+        "/auth/login", json={"email": "admin@demo.local", "password": "admin-pass-1"}
+    )
+    headers = {"Authorization": bearer(r)}
+    async with httpx.AsyncClient(
+        transport=client._transport, base_url="http://test", headers=headers
     ) as c:
         yield c
 
@@ -83,16 +112,19 @@ async def test_worker_marks_errors_and_timeouts_as_failed(store):
     assert "Tiempo excedido" in (await store.get("t1")).error
 
 
-async def test_interrupt_pauses_the_job_and_approval_resumes_it(client, store):
+async def test_interrupt_pauses_the_job_and_approval_resumes_it(client, admin, store):
     job_id = (await client.post("/tasks", json={"query": "genera la orden"})).json()["job_id"]
     await run_job(
         await store.dequeue(1), FakeGraph(interrupt={"type": "approval_required"}), store, SETTINGS
     )
-    assert (await client.get(f"/tasks/{job_id}")).json()["status"] == "WAITING_APPROVAL"
+    assert (await admin.get(f"/tasks/{job_id}")).json()["status"] == "WAITING_APPROVAL"
 
-    response = await client.post(f"/tasks/{job_id}/approve", json={"approved": True})
+    assert (
+        await client.post(f"/tasks/{job_id}/approve", json={"approved": True})
+    ).status_code == 403
+    response = await admin.post(f"/tasks/{job_id}/approve", json={"approved": True})
     assert response.status_code == 202
-    again = await client.post(f"/tasks/{job_id}/approve", json={"approved": True})
+    again = await admin.post(f"/tasks/{job_id}/approve", json={"approved": True})
     assert again.status_code == 409  # una segunda aprobación no reanuda dos veces
 
     message = await store.dequeue(1)

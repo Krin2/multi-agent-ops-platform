@@ -111,6 +111,12 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _jwt_secret_is_strong(self) -> Self:
+        if self.jwt_secret is not None and len(self.jwt_secret.get_secret_value()) < 32:
+            raise ValueError("JWT_SECRET debe tener al menos 32 caracteres.")
+        return self
+
+    @model_validator(mode="after")
     def _chunking_is_coherent(self) -> Self:
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("CHUNK_OVERLAP debe ser menor que CHUNK_SIZE.")
