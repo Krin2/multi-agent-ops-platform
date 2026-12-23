@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     anthropic_model: str | None = None
     llm_fallback_chain: list[Literal["anthropic"]] = Field(default_factory=list)
     llm_max_attempts: int = Field(default=3, ge=1, le=10)
+    llm_timeout_seconds: float = Field(default=30.0, gt=0)
 
     # --- Base vectorial ---
     vector_backend: VectorBackend = "pinecone"

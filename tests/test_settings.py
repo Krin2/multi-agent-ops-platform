@@ -5,13 +5,6 @@ from ops_platform.errors import ConfigurationError
 from ops_platform.settings import Settings
 
 
-@pytest.fixture(autouse=True)
-def clean_env(monkeypatch):
-    """Aísla las pruebas del entorno y del `.env` real de quien las ejecuta."""
-    for name in Settings.model_fields:
-        monkeypatch.delenv(name.upper(), raising=False)
-
-
 def make(**env) -> Settings:
     return Settings(_env_file=None, **env)
 
