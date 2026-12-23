@@ -1,6 +1,7 @@
 import pytest
 
-from ops_platform.rag.models import ScoredChunk
+from ops_platform.errors import ProviderUnavailableError
+from ops_platform.rag.models import ScoredChunk, VectorResult
 from ops_platform.rag.rerank import RerankUnavailableError
 from ops_platform.rag.retrieval import HybridRetriever, reciprocal_rank_fusion
 
@@ -21,6 +22,12 @@ class FakeSearch:
 
     async def aclose(self):
         self.closed = True
+
+
+class FakeVector(FakeSearch):
+    async def search(self, query, top_k, where=None):
+        hits = await super().search(query, top_k, where)
+        return VectorResult(chunks=hits, backend="fake")
 
 
 class FakeReranker:
@@ -81,7 +88,7 @@ async def test_hybrid_combines_both_branches_and_trims_to_top_k():
 
 
 async def test_filters_and_query_reach_both_branches():
-    vec, lex = FakeSearch([sc("a")]), FakeSearch([sc("a")])
+    vec, lex = FakeVector([sc("a")]), FakeSearch([sc("a")])
     await retriever(vec, lex).search("pregunta", where={"product": "P"}, top_k=1)
     assert vec.calls[0][0] == lex.calls[0][0] == "pregunta"
     assert vec.calls[0][2] == lex.calls[0][2] == {"product": "P"}
@@ -90,7 +97,7 @@ async def test_filters_and_query_reach_both_branches():
 
 @pytest.mark.parametrize(("mode", "expected_calls"), [("vector", (1, 0)), ("lexical", (0, 1))])
 async def test_single_branch_modes_only_query_that_branch(mode, expected_calls):
-    vec, lex = FakeSearch([sc("v")]), FakeSearch([sc("l")])
+    vec, lex = FakeVector([sc("v")]), FakeSearch([sc("l")])
     result = await retriever(vec, lex).search("q", mode=mode)
     assert (len(vec.calls), len(lex.calls)) == expected_calls
     assert [c.id for c in result.chunks] == [mode[0]]
@@ -107,7 +114,7 @@ async def test_reranker_reorders_the_fused_candidates():
 
 async def test_rerank_can_be_skipped_per_request_and_never_runs_in_single_branch_modes():
     reranker = FakeReranker()
-    r = retriever(FakeSearch([sc("a")]), FakeSearch([sc("a")]), reranker)
+    r = retriever(FakeVector([sc("a")]), FakeSearch([sc("a")]), reranker)
     assert not (await r.search("q", rerank=False)).reranked
     assert not (await r.search("q", mode="vector")).reranked
     assert reranker.calls == []
@@ -123,6 +130,26 @@ async def test_a_failing_reranker_degrades_but_keeps_the_fused_order():
 
 
 async def test_aclose_closes_every_resource():
-    vec, reranker = FakeSearch([]), FakeReranker()
+    vec, reranker = FakeVector([]), FakeReranker()
     await retriever(vec, FakeSearch([]), reranker).aclose()
     assert vec.closed and reranker.closed
+
+
+async def test_vector_unavailable_degrades_to_lexical_only():
+    r = retriever(
+        FakeVector(ProviderUnavailableError("sin embeddings")), FakeSearch([sc("l1"), sc("l2")])
+    )
+    result = await r.search("q")
+    assert result.degraded and [c.id for c in result.chunks] == ["l1", "l2"]
+    assert result.vector_backend is None and "vector_unavailable" in result.notes[0]
+
+
+async def test_vector_mode_does_not_hide_an_outage():
+    r = retriever(FakeVector(ProviderUnavailableError("caído")), FakeSearch([]))
+    with pytest.raises(ProviderUnavailableError):
+        await r.search("q", mode="vector")
+
+
+async def test_result_reports_which_backend_answered():
+    result = await retriever(FakeVector([sc("a")]), FakeSearch([sc("a")])).search("q")
+    assert result.vector_backend == "fake" and not result.degraded

@@ -9,12 +9,14 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
+from ops_platform.errors import ProviderUnavailableError
 from ops_platform.rag.chunk_store import ChunkStore
-from ops_platform.rag.embeddings import Embedder, OpenAIEmbedder
+from ops_platform.rag.embeddings import OpenAIEmbedder
 from ops_platform.rag.lexical import LexicalSearch
-from ops_platform.rag.models import ScoredChunk
+from ops_platform.rag.models import ScoredChunk, VectorResult
 from ops_platform.rag.rerank import PineconeReranker, Reranker
-from ops_platform.rag.stores import VectorStore, Where, build_stores
+from ops_platform.rag.resilience import ResilientVectorSearch
+from ops_platform.rag.stores import Where, build_stores
 from ops_platform.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -27,35 +29,16 @@ class SearchResult(BaseModel):
     query: str
     mode: Mode
     chunks: list[ScoredChunk]
+    vector_backend: str | None = None  # almacén que atendió la rama vectorial
     reranked: bool = False
     degraded: bool = False
     notes: list[str] = Field(default_factory=list)
 
 
 class VectorSearch(Protocol):
-    async def search(
-        self, query: str, top_k: int, where: Where | None = None
-    ) -> list[ScoredChunk]: ...
+    async def search(self, query: str, top_k: int, where: Where | None = None) -> VectorResult: ...
 
     async def aclose(self) -> None: ...
-
-
-class StoreVectorSearch:
-    """Embebe la consulta y busca en un almacén vectorial."""
-
-    def __init__(self, embedder: Embedder, store: VectorStore):
-        self.embedder, self.store = embedder, store
-        self._ready = False
-
-    async def search(self, query: str, top_k: int, where: Where | None = None) -> list[ScoredChunk]:
-        vector = await self.embedder.embed_query(query)
-        if not self._ready:
-            await self.store.ensure_ready(len(vector))
-            self._ready = True
-        return await self.store.query(vector, top_k, where)
-
-    async def aclose(self) -> None:
-        await self.store.aclose()
 
 
 def reciprocal_rank_fusion(
@@ -97,12 +80,13 @@ class HybridRetriever:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> HybridRetriever:
-        store = build_stores(settings)[
-            0
-        ]  # el principal; el respaldo llega con la rama de resiliencia
         reranker = PineconeReranker.from_settings(settings) if settings.rerank_enabled else None
         return cls(
-            StoreVectorSearch(OpenAIEmbedder.from_settings(settings), store),
+            ResilientVectorSearch(
+                OpenAIEmbedder.from_settings(settings),
+                build_stores(settings),
+                attempts=settings.vector_max_attempts,
+            ),
             LexicalSearch(ChunkStore(settings.index_dir)),
             reranker,
             top_k=settings.retrieval_top_k,
@@ -124,30 +108,55 @@ class HybridRetriever:
         """`rerank=None` aplica el reranker si está configurado; `False` lo omite."""
         top_k = top_k or self.top_k
         fetch = max(self.candidates, top_k)
-        vector_task = (
-            self.vector.search(query, fetch, where) if mode in ("hybrid", "vector") else None
+        want_vector, want_lexical = mode in ("hybrid", "vector"), mode in ("hybrid", "lexical")
+        vector_outcome, lexical_hits = await asyncio.gather(
+            self._vector(query, fetch, where) if want_vector else _none(),
+            self.lexical.search(query, fetch, where) if want_lexical else _empty(),
         )
-        lexical_task = (
-            self.lexical.search(query, fetch, where) if mode in ("hybrid", "lexical") else None
-        )
-        vector_hits, lexical_hits = await asyncio.gather(
-            vector_task or _empty(), lexical_task or _empty()
-        )
+
+        notes: list[str] = []
+        degraded = False
+        vector_backend = None
+        vector_hits: list[ScoredChunk] = []
+        if isinstance(vector_outcome, VectorResult):
+            vector_hits, vector_backend = vector_outcome.chunks, vector_outcome.backend
+            degraded, notes = vector_outcome.degraded, list(vector_outcome.notes)
+        elif isinstance(vector_outcome, ProviderUnavailableError):
+            if mode == "vector":
+                raise vector_outcome
+            # Sin vectores (embeddings o almacenes caídos) la búsqueda léxica sigue respondiendo.
+            degraded = True
+            notes = [f"vector_unavailable: {vector_outcome}"]
+            logger.warning("Rama vectorial no disponible; se usa solo BM25")
 
         if mode == "vector":
             ranked = vector_hits
-        elif mode == "lexical":
+        elif mode == "lexical" or (degraded and not vector_hits):
             ranked = lexical_hits
         else:
             ranked = reciprocal_rank_fusion(
                 [(self.vector_weight, vector_hits), (self.lexical_weight, lexical_hits)]
             )
 
-        result = SearchResult(query=query, mode=mode, chunks=ranked[:top_k])
+        result = SearchResult(
+            query=query,
+            mode=mode,
+            chunks=ranked[:top_k],
+            vector_backend=vector_backend,
+            degraded=degraded,
+            notes=notes,
+        )
         use_rerank = self.reranker is not None and rerank is not False and mode == "hybrid"
         if use_rerank:
             await self._apply_rerank(result, ranked)
         return result
+
+    async def _vector(self, query: str, top_k: int, where: Where | None):
+        """El resultado de la rama vectorial, o el `ProviderUnavailableError` si no hubo ninguno."""
+        try:
+            return await self.vector.search(query, top_k, where)
+        except ProviderUnavailableError as error:
+            return error
 
     async def _apply_rerank(self, result: SearchResult, ranked: list[ScoredChunk]) -> None:
         assert self.reranker is not None
@@ -168,3 +177,7 @@ class HybridRetriever:
 
 async def _empty() -> list[ScoredChunk]:
     return []
+
+
+async def _none() -> None:
+    return None
