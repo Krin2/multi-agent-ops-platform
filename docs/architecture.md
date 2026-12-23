@@ -8,7 +8,7 @@ El código vive en `src/ops_platform/`. Cada capa es un paquete con una responsa
 
 | Capa | Responsabilidad |
 |---|---|
-| `llm` | Proveedores de LLM y embeddings: clientes asíncronos, reintentos, respaldo y cadenas con salida validada |
+| `llm` | Proveedores de LLM y embeddings: clientes asíncronos, reintentos, respaldo y cadenas con salida validada ([detalle](llm-layer.md)) |
 | `rag` | Ingesta, índices vectoriales, búsqueda híbrida, rerank y degradación controlada |
 | `tools` | Herramientas de los agentes, con entradas y salidas validadas |
 | `agents` | Supervisor, investigador, analista, sintetizador y validador |
