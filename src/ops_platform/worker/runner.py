@@ -1,0 +1,111 @@
+"""Ejecución de un job: toma el mensaje, corre el grafo y deja resultado o error en Redis.
+
+Estados: PENDING → RUNNING → DONE | FAILED | REJECTED, y RUNNING → WAITING_APPROVAL → PENDING
+(aprobación) → RUNNING cuando el grafo se pausa en un nodo de aprobación humana.
+
+Cualquier excepción deja el job en FAILED con el error guardado: quien consulta siempre llega a
+un estado terminal o a WAITING_APPROVAL.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+
+from langgraph.types import Command
+
+from ops_platform.graph import initial_state
+from ops_platform.infra import JobStore, QueueMessage, Status
+from ops_platform.settings import Settings
+
+logger = logging.getLogger(__name__)
+
+
+async def _heartbeat(store: JobStore, job_id: str) -> None:
+    while True:
+        await store.beat(job_id)
+        await asyncio.sleep(store.lease_seconds / 3)
+
+
+def _error_text(error: BaseException) -> str:
+    return f"{type(error).__name__}: {error}"[:1000]
+
+
+async def run_job(message: QueueMessage, graph, store: JobStore, settings: Settings) -> None:
+    job_id = message.job_id
+    job = await store.get(job_id)
+    if job is None:
+        logger.warning("Job inexistente; se descarta", extra={"job_id": job_id})
+        return
+    if not await store.transition(job_id, {Status.PENDING}, Status.RUNNING):
+        logger.warning("Job fuera de PENDING; se descarta", extra={"job_id": job_id})
+        return
+
+    heartbeat = asyncio.create_task(_heartbeat(store, job_id))
+    try:
+        graph_input = (
+            Command(resume=message.decision)
+            if message.kind == "resume"
+            else initial_state(job.query)
+        )
+        config = {"configurable": {"thread_id": job_id}}
+        result = await asyncio.wait_for(
+            graph.ainvoke(graph_input, config), timeout=settings.job_timeout_seconds
+        )
+        interrupts = result.get("__interrupt__")
+        if interrupts:
+            await store.update(
+                job_id, status=Status.WAITING_APPROVAL, pending_approval=interrupts[0].value
+            )
+            return
+        approval = result.get("approval")
+        rejected = bool(approval) and not approval["approved"]
+        await store.update(
+            job_id,
+            status=Status.REJECTED if rejected else Status.DONE,
+            result=result["final_answer"],
+            approval=approval,
+            order=result.get("order"),
+        )
+    except asyncio.CancelledError:
+        await store.update(job_id, status=Status.FAILED, error="Worker detenido durante el job.")
+        raise
+    except TimeoutError:
+        await store.update(
+            job_id,
+            status=Status.FAILED,
+            error=f"Tiempo excedido ({settings.job_timeout_seconds} s).",
+        )
+    except Exception as error:  # el job nunca debe quedar en RUNNING
+        logger.exception("Job fallido", extra={"job_id": job_id})
+        await store.update(job_id, status=Status.FAILED, error=_error_text(error))
+    finally:
+        heartbeat.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await heartbeat
+        await store.release(job_id)
+
+
+async def worker_loop(
+    graph, store: JobStore, settings: Settings, stop: asyncio.Event | None = None
+) -> None:
+    """Toma jobs de la cola, hasta `worker_concurrency` a la vez."""
+    stop = stop or asyncio.Event()
+    slots = asyncio.Semaphore(settings.worker_concurrency)
+    running: set[asyncio.Task] = set()
+
+    def finished(task: asyncio.Task) -> None:
+        running.discard(task)
+        slots.release()
+
+    while not stop.is_set():
+        await slots.acquire()
+        message = await store.dequeue(timeout=1)
+        if message is None:
+            slots.release()
+            continue
+        task = asyncio.create_task(run_job(message, graph, store, settings))
+        running.add(task)
+        task.add_done_callback(finished)
+    await asyncio.gather(*running, return_exceptions=True)
