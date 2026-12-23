@@ -17,6 +17,8 @@ El proveedor principal es OpenAI y el respaldo es Anthropic. El respaldo es opci
 4. Agotados los intentos, se pasa al siguiente proveedor. Si todos fallan, se lanza `ProviderUnavailableError` con el detalle de cada fallo.
 5. Los errores de programación (un `KeyError`, por ejemplo) no activan el respaldo, para no ocultar defectos.
 
+La temperatura no se envía por defecto y rige la del modelo: algunos modelos, como `gpt-6-luna`, rechazan cualquier valor distinto del suyo. Se puede fijar con `LLM_TEMPERATURE` o por consulta con `GenerationParams.temperature`.
+
 Los clientes de los SDK se crean con `max_retries=0` y un timeout explícito (`LLM_TIMEOUT_SECONDS`). Así `LLM_MAX_ATTEMPTS` es el número real de intentos y no se multiplica con los reintentos internos de cada SDK.
 
 ### Streaming

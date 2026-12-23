@@ -94,6 +94,25 @@ async def test_openai_sends_system_prompt_and_sampling_params():
     assert seen["model"] == "modelo-de-prueba" and seen["stream"] is True
     assert seen["messages"][0] == {"role": "system", "content": "sé breve"}
     assert seen["max_completion_tokens"] == 50 and seen["top_p"] == 0.5
+    assert "temperature" not in seen  # sin indicarla rige la del modelo: algunos no admiten otra
+
+
+async def test_openai_sends_temperature_only_when_requested():
+    client = OpenAIClient("clave-de-prueba", "modelo-de-prueba")
+    seen = {}
+
+    async def events():
+        yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="ok"))])
+
+    async def create(**kwargs):
+        seen.update(kwargs)
+        return events()
+
+    client._client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    [c async for c in client.generate(GenerationParams(prompt="hola", temperature=0.3))]
+    assert seen["temperature"] == 0.3
 
 
 async def test_anthropic_caps_temperature_and_passes_system_apart():
@@ -120,6 +139,29 @@ async def test_anthropic_caps_temperature_and_passes_system_apart():
     assert "".join([c async for c in client.generate(params)]) == "Hola"
     assert seen["system"] == "sé breve"
     assert seen["extra_body"]["temperature"] == 1.0  # Anthropic admite hasta 1
+
+
+async def test_anthropic_omits_temperature_by_default():
+    client = AnthropicClient("clave-de-prueba", "modelo-de-prueba")
+    seen = {}
+
+    class Stream:
+        async def __aenter__(self):
+            async def text():
+                yield "ok"
+
+            return SimpleNamespace(text_stream=text())
+
+        async def __aexit__(self, *exc):
+            return False
+
+    def stream(**kwargs):
+        seen.update(kwargs)
+        return Stream()
+
+    client._client = SimpleNamespace(messages=SimpleNamespace(stream=stream))
+    [c async for c in client.generate(GenerationParams(prompt="hola"))]
+    assert "temperature" not in seen["extra_body"]
     assert seen["messages"] == [{"role": "user", "content": "hola"}]
 
 

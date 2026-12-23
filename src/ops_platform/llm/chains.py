@@ -23,7 +23,7 @@ def build_chat_models(settings: Settings) -> tuple[BaseChatModel, BaseChatModel 
     primary = ChatOpenAI(
         model=settings.openai_model,
         api_key=settings.openai_api_key,
-        temperature=0,
+        temperature=settings.llm_temperature,
         timeout=settings.llm_timeout_seconds,
         max_retries=0,
     )
@@ -32,7 +32,7 @@ def build_chat_models(settings: Settings) -> tuple[BaseChatModel, BaseChatModel 
         fallback = ChatAnthropic(
             model=settings.anthropic_model,
             api_key=settings.anthropic_api_key,
-            temperature=0,
+            temperature=settings.llm_temperature,
             timeout=settings.llm_timeout_seconds,
             max_retries=0,
         )

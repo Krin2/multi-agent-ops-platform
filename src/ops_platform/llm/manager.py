@@ -16,7 +16,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 
 from ops_platform.errors import ProviderUnavailableError
-from ops_platform.llm.exceptions import TRANSIENT_ERRORS, LLMError
+from ops_platform.llm.exceptions import TRANSIENT_ERRORS, LLMAuthError, LLMError
 from ops_platform.llm.providers import AnthropicClient, BaseLLMClient, OpenAIClient
 from ops_platform.llm.schemas import CallInfo, GenerationParams, GenerationResult
 from ops_platform.settings import Settings
@@ -81,7 +81,8 @@ class LLMManager:
                     if started:
                         raise  # ya se entregó texto: reintentar lo duplicaría
                     last_error = error
-                    info.failures.append(f"{client.name}: {type(error).__name__}")
+                    detail = "" if isinstance(error, LLMAuthError) else f": {str(error)[:200]}"
+                    info.failures.append(f"{client.name}: {type(error).__name__}{detail}")
                     logger.warning(
                         "Fallo del proveedor %s",
                         client.name,

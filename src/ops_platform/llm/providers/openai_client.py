@@ -28,13 +28,14 @@ class OpenAIClient(BaseLLMClient):
         messages.append({"role": "user", "content": params.prompt})
 
         optional_args = {}
+        if params.temperature is not None:
+            optional_args["temperature"] = params.temperature
         if params.top_p is not None:
             optional_args["top_p"] = params.top_p
 
         response_stream = await self._client.chat.completions.create(
             model=self.model,
             messages=messages,
-            temperature=params.temperature,
             max_completion_tokens=params.max_tokens,
             stream=True,
             **optional_args,

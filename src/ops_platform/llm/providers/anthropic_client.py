@@ -27,7 +27,9 @@ class AnthropicClient(BaseLLMClient):
             optional_args["system"] = params.system_prompt
 
         # Anthropic solo admite temperatura 0-1; temperature/top_p viajan en el body.
-        sampling_params = {"temperature": min(params.temperature, 1.0)}
+        sampling_params = {}
+        if params.temperature is not None:
+            sampling_params["temperature"] = min(params.temperature, 1.0)
         if params.top_p is not None:
             sampling_params["top_p"] = params.top_p
 

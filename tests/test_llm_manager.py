@@ -103,7 +103,7 @@ async def test_all_providers_failing_raises_provider_unavailable():
     with pytest.raises(ProviderUnavailableError) as exc:
         await manager(primary, backup).complete(PARAMS)
     assert exc.value.code == "provider_unavailable"
-    assert "openai: LLMRateLimitError" in str(exc.value)
+    assert "openai: LLMRateLimitError: 429" in str(exc.value)  # con el detalle del error
     assert "anthropic: LLMServerError" in str(exc.value)
     assert primary.calls == 3 and backup.calls == 3
 

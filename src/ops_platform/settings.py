@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     llm_fallback_chain: list[Literal["anthropic"]] = Field(default_factory=list)
     llm_max_attempts: int = Field(default=3, ge=1, le=10)
     llm_timeout_seconds: float = Field(default=30.0, gt=0)
+    # Vacío = temperatura por defecto del modelo. Algunos modelos solo admiten su valor por defecto.
+    llm_temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
     # --- Base vectorial ---
     vector_backend: VectorBackend = "pinecone"

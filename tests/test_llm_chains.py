@@ -142,6 +142,15 @@ def test_build_chat_models_primary_only_without_fallback_config():
     primary, fallback = build_chat_models(settings)
     assert isinstance(primary, ChatOpenAI) and fallback is None
     assert primary.max_retries == 0  # los reintentos los gobierna with_resilience
+    assert primary.temperature is None  # rige la del modelo (algunos no admiten otra)
+
+
+def test_build_chat_models_uses_the_configured_temperature():
+    settings = make_settings(
+        openai_api_key="clave-de-prueba", openai_model="modelo-de-prueba", llm_temperature=0.2
+    )
+    primary, _ = build_chat_models(settings)
+    assert primary.temperature == 0.2
 
 
 def test_build_chat_models_adds_anthropic_when_enabled():
