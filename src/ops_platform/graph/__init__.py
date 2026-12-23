@@ -1,3 +1,5 @@
-"""Grafo de LangGraph: conecta a los agentes y define el estado compartido.
+"""Grafo de LangGraph: conecta a los agentes y define el estado compartido."""
 
-Incluye los nodos de acción crítica con aprobación humana."""
+from ops_platform.graph.builder import build_graph, mermaid
+
+__all__ = ["build_graph", "mermaid"]
