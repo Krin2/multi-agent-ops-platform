@@ -3,6 +3,8 @@
 Un **Supervisor** coordina tres especialistas y un validador. Todo el flujo es asíncrono
 (`ainvoke`/`astream`) y el estado compartido se tipa con `OrchestratorState`.
 
+> El diagrama del grafo, generado desde el grafo compilado, está en el [README](../README.md#grafo-de-agentes). Índice de diagramas: [README](../README.md#diagramas).
+
 ```text
 supervisor ─► research ─┐
      ▲        analyst ──┤ (todos vuelven al supervisor)
