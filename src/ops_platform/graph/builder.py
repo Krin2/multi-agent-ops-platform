@@ -8,6 +8,13 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from ops_platform.agents.analyst_agent import make_analyst_node
+from ops_platform.agents.hitl import (
+    approval,
+    execute_action,
+    make_propose_node,
+    route_after_proposal,
+    route_after_validator,
+)
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.research_agent import make_research_node
 from ops_platform.agents.state import OrchestratorState
@@ -24,10 +31,6 @@ def route_from_supervisor(
     return state["next_agent"]
 
 
-def route_from_validator(state: OrchestratorState) -> Literal["supervisor", "__end__"]:
-    return END if state["task_completed"] else "supervisor"
-
-
 def build_graph(
     models: AgentModels,
     retriever: Retriever,
@@ -35,13 +38,16 @@ def build_graph(
     *,
     checkpointer=None,
 ) -> CompiledStateGraph:
-    """Compila el orquestador. `checkpointer` persiste el estado por `thread_id`."""
+    """Compila el orquestador. `checkpointer` es obligatorio para pausar en `interrupt()`."""
     builder = StateGraph(OrchestratorState)
     builder.add_node("supervisor", make_supervisor_node(models, settings))
     builder.add_node("research", make_research_node(models, research_tools(retriever, settings)))
     builder.add_node("analyst", make_analyst_node(models))
     builder.add_node("synthesizer", make_synthesizer_node(models))
     builder.add_node("validator", make_validator_node(settings))
+    builder.add_node("propose_action", make_propose_node(models, retriever))
+    builder.add_node("approval", approval)
+    builder.add_node("execute_action", execute_action)
 
     builder.add_edge(START, "supervisor")
     builder.add_conditional_edges(
@@ -52,7 +58,16 @@ def build_graph(
     builder.add_edge("research", "supervisor")
     builder.add_edge("analyst", "supervisor")
     builder.add_edge("synthesizer", "validator")
-    builder.add_conditional_edges("validator", route_from_validator)
+    builder.add_conditional_edges(
+        "validator",
+        route_after_validator,
+        {"supervisor": "supervisor", "propose_action": "propose_action", "__end__": END},
+    )
+    builder.add_conditional_edges(
+        "propose_action", route_after_proposal, {"approval": "approval", "__end__": END}
+    )
+    builder.add_edge("approval", "execute_action")
+    builder.add_edge("execute_action", END)
     graph = builder.compile(checkpointer=checkpointer)
     return graph.with_config(recursion_limit=settings.recursion_limit)  # type: ignore[return-value]
 

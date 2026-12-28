@@ -49,6 +49,12 @@ class FakeRetriever:
             "segundo trimestre 2026: 410; tercer trimestre 2026: 486.",
             "ventas",
         ),
+        "STK-AROMA": (
+            "Stock y costos de la cafetera Aroma X",
+            "Stock actual: 140 unidades. Costo de compra: 68 dólares por unidad. "
+            "Plazo de reposición del proveedor: 45 días.",
+            "stock",
+        ),
         "POL-STOCK": (
             "Política de reposición de stock",
             "Conviene ampliar el stock cuando las ventas crecen más de 10 por ciento.",
@@ -74,7 +80,12 @@ class FakeRetriever:
                 text=text,
                 score=1.0,
                 backend="fake",
-                metadata={"record_id": rid, "title": title, "category": cat},
+                metadata={
+                    "record_id": rid,
+                    "title": title,
+                    "category": cat,
+                    "product": "Cafetera Aroma X" if "Aroma" in title else "General",
+                },
             )
             for rid, (title, text, cat) in self.DOCS.items()
             if (where is None or where.get("category") == cat)

@@ -47,3 +47,19 @@ herramientas y el validador son los reales. Cubren el camino feliz, el rechazo c
 revisión agotada, el borrador inválido y el límite de pasos.
 
 Para una consulta real: `python -m ops_platform.ask "¿Cuánto crecieron las ventas de la Aroma X?"`.
+## Acción crítica con aprobación humana
+
+Si la persona pide *ejecutar* una orden de reposición (no solo una recomendación), tras el validador
+el grafo sigue `propose_action → approval → execute_action` (`agents/hitl.py`):
+
+1. **`propose_action`**: el modelo propone producto y cantidad; el código valida que el producto
+   exista en la base, acota la cantidad (1–5000) y calcula el costo con el dato real. Si no es
+   válida, termina sin pausar y lo informa.
+2. **`approval`**: `interrupt()` pausa el grafo. El checkpoint queda en Redis y el job pasa a
+   `WAITING_APPROVAL` con la propuesta. Solo un administrador la resuelve (`POST /tasks/{id}/approve`).
+3. **`execute_action`**: único nodo con efecto secundario, separado a propósito de `approval` porque
+   LangGraph reejecuta el nodo interrumpido al reanudar. Solo emite la orden si `approved` es
+   exactamente `true`; cualquier otra respuesta cuenta como rechazo.
+
+Verificado con Redis Stack real: el job se pausa, el worker "se reinicia" (otro checkpointer) y la
+aprobación lo completa con la orden emitida.
