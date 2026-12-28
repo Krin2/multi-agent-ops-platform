@@ -78,6 +78,35 @@ def scan_files(paths: list[str], reader) -> list[str]:
     return problems
 
 
+def scan_history() -> list[str]:
+    """Escanea cada (ruta, blob) único del historial una sola vez, con un único `cat-file`."""
+    first_commit: dict[tuple[str, str], str] = {}
+    for commit in git("rev-list", "--all").split():
+        for line in git("ls-tree", "-r", commit).splitlines():
+            meta, path = line.split("\t", 1)
+            sha = meta.split()[2]
+            first_commit.setdefault((path, sha), commit)
+    contents: dict[str, str] = {}
+    wanted = [sha for (path, sha) in first_commit if not path.lower().endswith(BINARY_EXT)]
+    proc = subprocess.Popen(
+        ["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    assert proc.stdin and proc.stdout
+    for sha in dict.fromkeys(wanted):
+        proc.stdin.write(f"{sha}\n".encode())
+        proc.stdin.flush()
+        _, _, size = proc.stdout.readline().split()
+        data = proc.stdout.read(int(size) + 1)[:-1]
+        contents[sha] = data.decode("utf-8", errors="replace")
+    proc.stdin.close()
+    proc.wait()
+    problems = []
+    for (path, sha), commit in first_commit.items():
+        for issue in scan_files([path], lambda _p, s=sha: contents.get(s, "")):
+            problems.append(f"[{commit[:8]}] {issue}")
+    return sorted(set(problems))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     g = ap.add_mutually_exclusive_group(required=True)
@@ -87,14 +116,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.history:
-        problems = []
-        for commit in git("rev-list", "--all").split():
-            paths = git("ls-tree", "-r", "--name-only", commit).splitlines()
-            problems += [
-                f"[{commit[:8]}] {p}"
-                for p in scan_files(paths, lambda p, c=commit: git("show", f"{c}:{p}"))
-            ]
-        problems = sorted(set(problems))
+        problems = scan_history()
     elif args.staged:
         paths = git("diff", "--cached", "--name-only", "--diff-filter=ACM").splitlines()
         problems = scan_files(paths, lambda p: git("show", f":{p}"))
