@@ -51,3 +51,18 @@ Stack** (RediSearch + RedisJSON). Cada job usa su `job_id` como `thread_id`, de 
 `tests/test_integration_redis.py` (marcada `integration`) comprueba que otra conexión recupera el
 estado y que los hilos están aislados. Se ejecuta con un Redis Stack accesible en `REDIS_TEST_URL`
 (por defecto `redis://localhost:16379/0`) y se omite si no lo hay.
+
+## Todo es asíncrono
+
+El requisito es que nada bloquee el event loop. Se comprueba en tres niveles:
+
+- **Reglas de `ruff`** (`ASYNC`): detectan `requests`, `time.sleep` y E/S de archivos dentro de `async def`.
+- **Auditoría estática** (`tests/test_async_audit.py`): ningún módulo importa `requests`, `sqlite3`
+  ni el cliente de Redis síncrono; ninguna función `async` llama a `open`, `read_text`,
+  `time.sleep` ni a `.invoke()`/`.batch()` de LangChain (se usa `ainvoke`).
+- **Medición**: un temporizador de 10 ms corre mientras la API atiende 8 logins simultáneos y 200
+  tareas concurrentes; el retraso máximo del loop debe ser menor que 150 ms y 500 ms. Con el hash
+  Argon2 ejecutado dentro del loop el retraso medido es de ~800 ms, así que la prueba lo detecta.
+
+Los trabajos de CPU o de E/S de archivos (hash de contraseñas, lectura del índice local, BM25,
+carga de documentos) se ejecutan con `asyncio.to_thread`.
