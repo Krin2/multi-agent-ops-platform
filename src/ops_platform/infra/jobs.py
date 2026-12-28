@@ -61,13 +61,16 @@ class JobStore:
     def owner_key(owner_id: str) -> str:
         return f"owner:{owner_id}:jobs"
 
-    async def create(self, job_id: str, query: str, owner_id: str | None = None) -> None:
+    async def create(
+        self, job_id: str, query: str, owner_id: str | None = None, owner_role: str | None = None
+    ) -> None:
         stamp = now()
         fields = {
             "job_id": job_id,
             "status": Status.PENDING,
             "query": query,
             "owner_id": owner_id,
+            "owner_role": owner_role,
             "created_at": stamp,
             "updated_at": stamp,
         }

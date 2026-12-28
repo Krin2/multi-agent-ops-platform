@@ -113,7 +113,9 @@ def create_app(
         jobs: Annotated[JobStore, Depends(get_store)],
     ) -> TaskAccepted:
         job_id = uuid.uuid4().hex
-        await jobs.create(job_id, body.query, owner_id=principal.id)
+        await jobs.create(
+            job_id, body.query, owner_id=principal.id, owner_role=principal.role.value
+        )
         await jobs.enqueue(QueueMessage(job_id=job_id))
         return TaskAccepted(job_id=job_id, status=Status.PENDING, status_url=f"/tasks/{job_id}")
 
