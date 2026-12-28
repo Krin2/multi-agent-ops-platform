@@ -31,3 +31,7 @@ class ApprovalAccepted(BaseModel):
 class Health(BaseModel):
     status: str
     queue_length: int
+
+
+class ReindexRequest(BaseModel):
+    force: bool = Field(default=False, description="Reindexar aunque el contenido no haya cambiado")

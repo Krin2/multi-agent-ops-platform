@@ -33,7 +33,10 @@ def _error_text(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"[:1000]
 
 
-async def run_job(message: QueueMessage, graph, store: JobStore, settings: Settings) -> None:
+async def run_job(
+    message: QueueMessage, graph, store: JobStore, settings: Settings, reindex=None
+) -> None:
+    """`reindex` es `async (force) -> KnowledgeStatus`; solo lo usan los jobs de reindexado."""
     job_id = message.job_id
     job = await store.get(job_id)
     if job is None:
@@ -45,6 +48,9 @@ async def run_job(message: QueueMessage, graph, store: JobStore, settings: Setti
 
     heartbeat = asyncio.create_task(_heartbeat(store, job_id))
     try:
+        if message.kind == "reindex":
+            await _run_reindex(message, job_id, store, settings, reindex)
+            return
         graph_input = (
             Command(resume=message.decision)
             if message.kind == "resume"
@@ -94,8 +100,27 @@ async def run_job(message: QueueMessage, graph, store: JobStore, settings: Setti
         await store.release(job_id)
 
 
+async def _run_reindex(message, job_id: str, store: JobStore, settings: Settings, reindex) -> None:
+    """Reindexa la base de conocimiento y publica su estado para `GET /kb/status`."""
+    if reindex is None:
+        raise RuntimeError("Este worker no puede reindexar.")
+    force = bool((message.decision or {}).get("force"))
+    kb = await asyncio.wait_for(reindex(force), timeout=settings.job_timeout_seconds)
+    kb.last_job_id = job_id
+    await store.set_kb_status(kb)
+    failed = [name for name, s in kb.stores.items() if not s.get("ok")]
+    summary = f"Indexados {kb.chunks} fragmentos de {kb.documents} documentos."
+    if failed:
+        summary += " Almacenes con error: " + ", ".join(failed) + "."
+    await store.update(job_id, status=Status.DONE, result=summary)
+
+
 async def worker_loop(
-    graph, store: JobStore, settings: Settings, stop: asyncio.Event | None = None
+    graph,
+    store: JobStore,
+    settings: Settings,
+    stop: asyncio.Event | None = None,
+    reindex=None,
 ) -> None:
     """Toma jobs de la cola, hasta `worker_concurrency` a la vez."""
     stop = stop or asyncio.Event()
@@ -112,7 +137,7 @@ async def worker_loop(
         if message is None:
             slots.release()
             continue
-        task = asyncio.create_task(run_job(message, graph, store, settings))
+        task = asyncio.create_task(run_job(message, graph, store, settings, reindex))
         running.add(task)
         task.add_done_callback(finished)
     await asyncio.gather(*running, return_exceptions=True)

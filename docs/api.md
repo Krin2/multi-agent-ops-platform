@@ -17,6 +17,10 @@ cliente ─POST /tasks─► API ──LPUSH──► queue:tasks ──BRPOP─
 | `POST` | `/tasks` | Encola una solicitud (`{"query": "..."}`, 3–2000 caracteres). Responde `202` con `job_id`. |
 | `GET` | `/tasks/{id}` | Estado, resultado o error del job. |
 | `POST` | `/tasks/{id}/approve` | Decisión humana para un job en `WAITING_APPROVAL`. `409` si no lo está. |
+| `GET` | `/tasks` | Lista tus tareas (admin: todas). |
+| `GET` | `/kb/status` | **Admin.** Versión, fragmentos y estado de cada almacén vectorial. |
+| `POST` | `/kb/reindex` | **Admin.** Encola un reindexado (`{"force": false}`); se sigue como un job más. |
+| `POST` | `/auth/login` | Devuelve el token JWT (ver [auth.md](auth.md)). |
 | `GET` | `/health` | Comprueba Redis y devuelve la longitud de la cola. |
 | `GET` | `/docs` | Documentación interactiva (OpenAPI). |
 

@@ -18,11 +18,12 @@ from datetime import UTC, datetime
 from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
-from ops_platform.infra.models import TERMINAL, Job, QueueMessage, Status
+from ops_platform.infra.models import TERMINAL, Job, KnowledgeStatus, QueueMessage, Status
 
 QUEUE_KEY = "queue:tasks"
 INDEX_KEY = "jobs:index"
 JSON_FIELDS = ("pending_approval", "approval", "order")
+KB_KEY = "kb:status"
 
 
 def now() -> str:
@@ -150,6 +151,14 @@ class JobStore:
 
     async def queue_length(self) -> int:
         return await self.redis.llen(QUEUE_KEY)
+
+    async def get_kb_status(self) -> KnowledgeStatus:
+        raw = await self.redis.get(KB_KEY)
+        return KnowledgeStatus.model_validate_json(raw) if raw else KnowledgeStatus()
+
+    async def set_kb_status(self, status: KnowledgeStatus) -> None:
+        status.updated_at = now()
+        await self.redis.set(KB_KEY, status.model_dump_json())
 
     async def ping(self) -> None:
         await self.redis.ping()

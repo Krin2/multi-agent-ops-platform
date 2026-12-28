@@ -44,5 +44,17 @@ class QueueMessage(BaseModel):
     """Trabajo pendiente: ejecutar un job nuevo o reanudar uno pausado con la decisión humana."""
 
     job_id: str
-    kind: Literal["run", "resume"] = "run"
-    decision: dict | None = Field(default=None)
+    kind: Literal["run", "resume", "reindex"] = "run"
+    decision: dict | None = Field(default=None)  # resume: decisión; reindex: {"force": bool}
+
+
+class KnowledgeStatus(BaseModel):
+    """Estado de la base de conocimiento, tal como lo dejó la última ingesta."""
+
+    version: str | None = None
+    documents: int = 0
+    chunks: int = 0
+    embedding_model: str | None = None
+    stores: dict[str, dict] = Field(default_factory=dict)  # nombre -> {ok, count, error}
+    updated_at: str | None = None
+    last_job_id: str | None = None
