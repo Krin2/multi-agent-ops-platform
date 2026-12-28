@@ -100,6 +100,17 @@ graph TD;
 
 Más detalle en [docs/agents.md](docs/agents.md).
 
+### Diagramas
+
+| Diagrama | Qué muestra | Dónde |
+|---|---|---|
+| Grafo de agentes | Supervisor, agentes, guardas y aprobación humana | [Grafo de agentes](#grafo-de-agentes) arriba y [agents.md](docs/agents.md) |
+| Dependencias entre capas | Qué capa puede importar a cuál (verificado por prueba) | [architecture.md](docs/architecture.md#dependencias-permitidas) |
+| Flujo de ingesta | Carga, fragmentación, embeddings e indexado en Pinecone y Chroma | [rag.md](docs/rag.md#flujo-de-ingesta) |
+| Recuperación híbrida | Ramas vectorial y BM25, fusión RRF y rerank | [rag.md](docs/rag.md#recuperación) |
+| Trazas de los 5 recorridos | Capturas de Phoenix | [evidence/e2e.md](docs/evidence/e2e.md) |
+| Interfaz | Capturas de la interfaz en ambos temas e idiomas | [ui.md](docs/ui.md) |
+
 ### Piezas
 
 | Pieza | Qué hace | Documento |

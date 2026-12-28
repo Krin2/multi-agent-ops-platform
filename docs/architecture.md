@@ -23,6 +23,8 @@ Los módulos base `settings`, `errors` y `logging_config` no dependen de ninguna
 
 ## Dependencias permitidas
 
+> Otros diagramas: grafo de agentes en [agents.md](agents.md), ingesta y recuperación en [rag.md](rag.md). Índice en el [README](../README.md#diagramas).
+
 ```mermaid
 graph TD
     api --> auth

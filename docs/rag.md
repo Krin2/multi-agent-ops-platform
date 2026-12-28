@@ -19,6 +19,8 @@ Los Markdown admiten una cabecera opcional entre líneas `---` con pares `clave:
 
 ## Flujo de ingesta
 
+> Índice de todos los diagramas del proyecto: [README](../README.md#diagramas).
+
 ```mermaid
 graph LR
     A[data/knowledge] --> B[Loaders md, pdf, json]
