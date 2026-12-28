@@ -35,3 +35,15 @@ cuando el grafo se pausa esperando a una persona.
 - **Transiciones atómicas** (`WATCH`): dos aprobaciones simultáneas no reanudan el job dos veces.
 - **Concurrencia**: `WORKER_CONCURRENCY` jobs a la vez por worker.
 - **TTL**: los jobs vencen a las `JOB_TTL_SECONDS`.
+## Persistencia del grafo (checkpointer)
+
+El worker compila el grafo con `AsyncRedisSaver` (`worker/checkpointing.py`), que requiere **Redis
+Stack** (RediSearch + RedisJSON). Cada job usa su `job_id` como `thread_id`, de modo que:
+
+- el estado se guarda tras cada nodo y un worker reiniciado puede retomar el job;
+- un grafo pausado por una aprobación humana conserva su estado hasta que llega la decisión;
+- los checkpoints vencen a los `CHECKPOINT_TTL_MINUTES` (el TTL se renueva al leer).
+
+`tests/test_integration_redis.py` (marcada `integration`) comprueba que otra conexión recupera el
+estado y que los hilos están aislados. Se ejecuta con un Redis Stack accesible en `REDIS_TEST_URL`
+(por defecto `redis://localhost:16379/0`) y se omite si no lo hay.
