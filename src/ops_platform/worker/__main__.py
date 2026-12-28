@@ -11,6 +11,7 @@ from ops_platform.observability import flush, init_tracing
 from ops_platform.rag.retrieval import HybridRetriever
 from ops_platform.settings import get_settings
 from ops_platform.worker.checkpointing import open_checkpointer
+from ops_platform.worker.knowledge import current_status, make_reindexer
 from ops_platform.worker.runner import worker_loop
 
 logger = logging.getLogger("ops_platform.worker")
@@ -29,7 +30,8 @@ async def main() -> None:
                 AgentModels.from_settings(settings), retriever, settings, checkpointer=saver
             )
             logger.info("Worker listo", extra={"concurrency": settings.worker_concurrency})
-            await worker_loop(graph, store, settings)
+            await store.set_kb_status(await current_status(settings))
+            await worker_loop(graph, store, settings, reindex=make_reindexer(settings))
     finally:
         flush()
         await retriever.aclose()

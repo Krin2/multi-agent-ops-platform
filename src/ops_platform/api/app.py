@@ -22,13 +22,14 @@ from ops_platform.api.schemas import (
     ApprovalAccepted,
     ApprovalRequest,
     Health,
+    ReindexRequest,
     TaskAccepted,
     TaskRequest,
 )
 from ops_platform.auth import UserStore, create_token, demo_accounts, seed_demo_users
 from ops_platform.auth.models import DemoAccount, LoginRequest, TokenResponse
 from ops_platform.errors import AuthenticationError, ConfigurationError
-from ops_platform.infra import Job, JobStore, QueueMessage, Status, create_redis
+from ops_platform.infra import Job, JobStore, KnowledgeStatus, QueueMessage, Status, create_redis
 from ops_platform.settings import Settings, get_settings
 
 
@@ -162,6 +163,31 @@ def create_app(
             )
         await jobs.enqueue(QueueMessage(job_id=job_id, kind="resume", decision=decision))
         return ApprovalAccepted(job_id=job_id, status=Status.PENDING, approved=body.approved)
+
+    # --- Base de conocimiento (solo administradores) ---
+
+    @app.get("/kb/status", response_model=KnowledgeStatus, tags=["knowledge"])
+    async def kb_status(
+        principal: AdminOnly, jobs: Annotated[JobStore, Depends(get_store)]
+    ) -> KnowledgeStatus:
+        """Versión, fragmentos y estado de cada almacén vectorial tras la última ingesta."""
+        return await jobs.get_kb_status()
+
+    @app.post("/kb/reindex", status_code=202, response_model=TaskAccepted, tags=["knowledge"])
+    async def kb_reindex(
+        body: ReindexRequest,
+        principal: AdminOnly,
+        jobs: Annotated[JobStore, Depends(get_store)],
+    ) -> TaskAccepted:
+        """Encola un reindexado. Es un job más: se sigue en `GET /tasks/{id}`."""
+        job_id = uuid.uuid4().hex
+        await jobs.create(
+            job_id, "Reindexar la base de conocimiento", principal.id, principal.role.value
+        )
+        await jobs.enqueue(
+            QueueMessage(job_id=job_id, kind="reindex", decision={"force": body.force})
+        )
+        return TaskAccepted(job_id=job_id, status=Status.PENDING, status_url=f"/tasks/{job_id}")
 
     @app.get("/health", response_model=Health, tags=["ops"])
     async def health(jobs: Annotated[JobStore, Depends(get_store)]) -> Health:
