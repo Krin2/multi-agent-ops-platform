@@ -1,0 +1,73 @@
+# Puesta en marcha y operación
+
+## Un comando
+
+Requisitos: Docker (con Compose v2) y claves de OpenAI y Pinecone.
+
+```bash
+./run.sh        # Linux / macOS
+.\run.ps1       # Windows (PowerShell)
+```
+
+El script:
+
+1. crea `.env` desde `.env.example` si no existe;
+2. genera un `JWT_SECRET` aleatorio si está vacío;
+3. exige `OPENAI_API_KEY` y `PINECONE_API_KEY` (si faltan, lo dice y se detiene);
+4. ejecuta `docker compose up --build -d` y espera a que la API responda.
+
+Después: interfaz en <http://localhost:8000/>, documentación de la API en
+<http://localhost:8000/docs> y trazas en <http://localhost:6006>. Para detener todo:
+`docker compose down` (con `-v` se borran también los datos).
+
+## Servicios
+
+| Servicio | Imagen | Función |
+|---|---|---|
+| `redis` | `redis/redis-stack-server` | Estado de jobs, cola, usuarios y checkpoints del grafo (exige RediSearch + RedisJSON). |
+| `chroma` | `chromadb/chroma` | Base vectorial de respaldo (mismos datos que Pinecone). |
+| `phoenix` | `arizephoenix/phoenix` | Trazas y su interfaz. |
+| `ingest` | esta imagen | Indexa `data/knowledge` en Pinecone y Chroma y termina; el worker espera a que acabe. |
+| `api` | esta imagen | FastAPI: interfaz, endpoints, autenticación. |
+| `worker` | esta imagen | Ejecuta el grafo de agentes. Escalable: `docker compose up -d --scale worker=3`. |
+
+Las direcciones entre servicios (`REDIS_URL`, `CHROMA_HOST`, `PHOENIX_COLLECTOR_ENDPOINT`) las fija
+`docker-compose.yml`; el resto de la configuración sale de `.env`. La imagen no contiene `.env`
+(ver `.dockerignore`) y corre como usuario sin privilegios.
+
+## Sin Docker
+
+```bash
+python -m venv .venv && . .venv/bin/activate     # .venv\Scripts\Activate.ps1 en Windows
+pip install -e ".[dev]"
+cp .env.example .env                              # y completar las claves
+docker run -d -p 6379:6379 redis/redis-stack-server   # Redis Stack es obligatorio
+python -m ops_platform.rag.cli ingest             # una vez
+python -m ops_platform.worker &                   # el proceso que ejecuta los agentes
+python -m ops_platform.api                        # API e interfaz en :8000
+```
+
+Consulta desde la terminal, sin API: `python -m ops_platform.ask "¿Cuánto crecieron las ventas?"`.
+
+## Calidad del código
+
+```bash
+ruff check . && ruff format --check .
+pytest                      # unitarias; las de integración se omiten si no hay servicios
+pytest -m integration       # con Redis Stack (REDIS_TEST_URL) y Chroma (CHROMA_TEST_PORT)
+python scripts/check_secrets.py --history   # busca credenciales en todo el historial de git
+```
+
+El hook `pre-commit` (`scripts/setup-hooks.ps1`) ejecuta el escáner de secretos sobre lo que se
+va a confirmar.
+
+## Problemas frecuentes
+
+| Síntoma | Causa y solución |
+|---|---|
+| `run.sh` pide completar claves | `OPENAI_API_KEY` o `PINECONE_API_KEY` vacías en `.env`. |
+| El worker no arranca | La ingesta falló (clave de Pinecone/OpenAI inválida): `docker compose logs ingest`. |
+| Un job queda `FAILED` con "Tiempo excedido" | Sube `JOB_TIMEOUT_SECONDS`. |
+| Respuestas marcadas como degradadas | Pinecone o los embeddings no respondieron; ver [rag.md](rag.md). |
+| Phoenix responde 401 a las trazas | La imagen `latest` activa la autenticación; el compose la desactiva (`PHOENIX_ENABLE_AUTH=false`, solo para uso local). En un entorno real, configura auth y la clave de la API de Phoenix. |
+| Sin trazas en Phoenix | Revisa `PHOENIX_COLLECTOR_ENDPOINT`; vacío las desactiva. |

@@ -1,0 +1,80 @@
+# Pila completa: Redis Stack (jobs, cola y checkpoints), Chroma (respaldo vectorial), Phoenix
+# (trazas), ingesta de la base de conocimiento, API y worker.
+#
+#   docker compose up --build        (o ./run.sh, o .\run.ps1, que además prepara el .env)
+#
+# Las claves salen de `.env` (nunca de este archivo). Las direcciones entre servicios se fijan
+# aquí, así que el `.env` sirve igual para ejecutar sin Docker.
+
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    REDIS_URL: redis://redis:6379/0
+    CHROMA_HOST: chroma
+    CHROMA_PORT: "8000"
+    PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006/v1/traces
+    INDEX_DIR: /app/data/index
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis/redis-stack-server:latest # RediSearch + RedisJSON: los exige el checkpointer
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  chroma:
+    image: chromadb/chroma:latest
+    volumes: [chroma-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/8000' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports: ["6006:6006"] # interfaz de trazas
+    volumes: [phoenix-data:/mnt/data]
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      # Solo para uso local: sin esto Phoenix exige iniciar sesión y rechaza las trazas (401).
+      PHOENIX_ENABLE_AUTH: "false"
+
+  ingest:
+    <<: *app
+    command: ["python", "-m", "ops_platform.rag.cli", "ingest"]
+    restart: "no"
+    depends_on:
+      chroma: {condition: service_healthy}
+    volumes: [index:/app/data/index]
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "ops_platform.worker"]
+    depends_on:
+      redis: {condition: service_healthy}
+      ingest: {condition: service_completed_successfully}
+      phoenix: {condition: service_started}
+    volumes: [index:/app/data/index]
+
+volumes:
+  redis-data:
+  chroma-data:
+  phoenix-data:
+  index:
