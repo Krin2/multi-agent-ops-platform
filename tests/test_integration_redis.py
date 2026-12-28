@@ -49,3 +49,48 @@ async def test_state_survives_a_new_checkpointer_connection(settings):
             {"configurable": {"thread_id": "persist-other"}}
         )
         assert other.values == {}
+
+
+async def test_approval_survives_a_worker_restart(settings):
+    """El job se pausa, el worker "se reinicia" (otro saver) y la aprobación lo completa."""
+    from ops_platform.infra import JobStore, QueueMessage, Status
+    from ops_platform.worker.runner import run_job
+    from test_hitl import ORDER_QUERY, critical_model
+
+    redis = Redis.from_url(URL, decode_responses=True)
+    store = JobStore(redis)
+    job_id = "restart-test-" + os.urandom(4).hex()
+    await store.create(job_id, ORDER_QUERY)
+    try:
+        async with open_checkpointer(settings) as saver:
+            graph = build_graph(
+                AgentModels(critical_model(), retry_delay=0),
+                FakeRetriever(),
+                settings,
+                checkpointer=saver,
+            )
+            await run_job(QueueMessage(job_id=job_id), graph, store, settings)
+        paused = await store.get(job_id)
+        assert paused.status == Status.WAITING_APPROVAL
+        assert paused.pending_approval["proposal"]["total_cost_usd"] == 6800.0
+
+        await store.transition(job_id, {Status.WAITING_APPROVAL}, Status.PENDING)
+        decision = {"approved": True, "comment": "ok"}
+        async with open_checkpointer(settings) as saver:  # worker nuevo, sin memoria previa
+            graph = build_graph(
+                AgentModels(scenarios.happy_path(), retry_delay=0),
+                FakeRetriever(),
+                settings,
+                checkpointer=saver,
+            )
+            await run_job(
+                QueueMessage(job_id=job_id, kind="resume", decision=decision),
+                graph,
+                store,
+                settings,
+            )
+        done = await store.get(job_id)
+        assert done.status == Status.DONE and done.order["status"] == "EMITIDA"
+    finally:
+        await redis.delete(JobStore.key(job_id))
+        await redis.aclose()

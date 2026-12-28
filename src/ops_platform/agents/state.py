@@ -42,6 +42,9 @@ class OrchestratorState(MessagesState):
     warnings: Annotated[list[str], operator.add]
     final_answer: str
     task_completed: bool
+    proposal: dict | None  # acción crítica propuesta (orden de reposición)
+    approval: dict | None  # decisión humana: {"approved": bool, "comment": str}
+    order: dict | None  # orden ejecutada tras la aprobación
 
 
 def initial_state(query: str) -> OrchestratorState:
@@ -57,6 +60,9 @@ def initial_state(query: str) -> OrchestratorState:
         "warnings": [],
         "final_answer": "",
         "task_completed": False,
+        "proposal": None,
+        "approval": None,
+        "order": None,
     }
 
 

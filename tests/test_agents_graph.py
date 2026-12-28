@@ -34,7 +34,12 @@ def test_topology():
         ("analyst", "supervisor"),
         ("synthesizer", "validator"),
         ("validator", "supervisor"),
+        ("validator", "propose_action"),
         ("validator", "__end__"),
+        ("propose_action", "approval"),
+        ("propose_action", "__end__"),
+        ("approval", "execute_action"),
+        ("execute_action", "__end__"),
     }
 
 
