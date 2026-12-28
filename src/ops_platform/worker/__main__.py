@@ -9,6 +9,7 @@ from ops_platform.infra import JobStore, create_redis
 from ops_platform.logging_config import configure_logging
 from ops_platform.rag.retrieval import HybridRetriever
 from ops_platform.settings import get_settings
+from ops_platform.worker.checkpointing import open_checkpointer
 from ops_platform.worker.runner import worker_loop
 
 logger = logging.getLogger("ops_platform.worker")
@@ -20,10 +21,13 @@ async def main() -> None:
     redis = create_redis(settings)
     store = JobStore(redis, settings.job_ttl_seconds, settings.lease_seconds)
     retriever = HybridRetriever.from_settings(settings)
-    graph = build_graph(AgentModels.from_settings(settings), retriever, settings)
-    logger.info("Worker listo", extra={"concurrency": settings.worker_concurrency})
     try:
-        await worker_loop(graph, store, settings)
+        async with open_checkpointer(settings) as saver:
+            graph = build_graph(
+                AgentModels.from_settings(settings), retriever, settings, checkpointer=saver
+            )
+            logger.info("Worker listo", extra={"concurrency": settings.worker_concurrency})
+            await worker_loop(graph, store, settings)
     finally:
         await retriever.aclose()
         await redis.aclose()

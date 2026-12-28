@@ -152,7 +152,8 @@ async def test_demo_accounts_endpoint_and_oauth_form(api):
 
 async def test_no_demo_accounts_when_not_configured():
     app = create_app(
-        JobStore(fakeredis.FakeAsyncRedis(decode_responses=True)), make_settings(jwt_secret=SIGNING_KEY)
+        JobStore(fakeredis.FakeAsyncRedis(decode_responses=True)),
+        make_settings(jwt_secret=SIGNING_KEY),
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
