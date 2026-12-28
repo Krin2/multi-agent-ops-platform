@@ -28,6 +28,7 @@ Rúbrica para aprobar el último aporte:
 2. Cumple la instrucción que se le dio.
 3. Toda cifra derivada salió de alguna de sus herramientas.
 Antes de `synthesize`, además: todas las partes de la solicitud del usuario tienen respuesta.
+Si la solicitud solo pide datos o políticas (nada que calcular ni clasificar), marca `analysis_needed` en false y pasa de research a synthesize sin analista. Si hay cualquier cálculo, comparación numérica, decisión con criterios o análisis de reseñas, déjalo en true.
 Si el último aporte aprueba, avanza; no pidas repetirlo para confirmar o mejorar el formato.
 
 No exijas datos que la solicitud no necesita. Las reseñas de la base son solo texto, sin fecha ni puntuación. Si un especialista ya buscó un dato y no existe, no insistas: continúa con lo disponible.
@@ -47,11 +48,22 @@ class Decision(BaseModel):
 
     review: str = Field(description="Evaluación del último aporte según la rúbrica, en una frase")
     next_agent: Route
+    analysis_needed: bool = Field(
+        default=True,
+        description=(
+            "False si la solicitud solo pide datos o políticas que no requieren calcular ni "
+            "clasificar sentimiento (el Analista se omite); True en cualquier otro caso"
+        ),
+    )
     instruction: str = Field(description="Instrucción concreta para el siguiente agente")
 
 
 def apply_guards(
-    contributions: list[Contribution], proposal: Route, step: int, settings: Settings
+    contributions: list[Contribution],
+    proposal: Route,
+    step: int,
+    settings: Settings,
+    analysis_needed: bool = True,
 ) -> tuple[Route, str]:
     """Ruta definitiva y, si hubo que cortar por un límite, la advertencia."""
     calls = Counter(c["agent"] for c in contributions)
@@ -75,6 +87,13 @@ def apply_guards(
         route = "research"
     elif route == "analyst" and not research["tool_results"] and available("research"):
         route = "research"
+    elif (
+        route == "synthesize"
+        and not analysis_needed
+        and analysis is None
+        and research["status"] == "ok"
+    ):
+        pass  # consulta de solo datos: la investigación basta, no hace falta el Analista
     elif route == "synthesize" and not missing_confirmed:
         if stale:
             route = "analyst"
@@ -125,7 +144,13 @@ def make_supervisor_node(models: AgentModels, settings: Settings):
                 "warnings": [warning],
             }
         decision = await decider.ainvoke([SystemMessage(PROMPT), HumanMessage(describe(state))])
-        route, warning = apply_guards(state["contributions"], decision.next_agent, step, settings)
+        route, warning = apply_guards(
+            state["contributions"],
+            decision.next_agent,
+            step,
+            settings,
+            decision.analysis_needed,
+        )
         instruction, review = decision.instruction, decision.review
         if route != decision.next_agent:
             review += f" [Guarda: se cambia {decision.next_agent} por {route}.]"
