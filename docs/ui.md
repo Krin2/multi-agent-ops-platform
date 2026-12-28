@@ -29,15 +29,22 @@ La pantalla de acceso incluye botones de **acceso rápido** para las cuentas dem
 - **Tema** claro/oscuro con variables CSS; por defecto sigue la preferencia del sistema y se
   recuerda la elección.
 - **Idioma**: español por defecto. El selector muestra la bandera (SVG, porque Windows no dibuja
-  banderas emoji) y se construye a partir de un registro.
+  banderas emoji) y se construye a partir de un registro. El idioma elegido también se envía con
+  cada consulta (`language`): la respuesta del equipo de agentes y los textos del sistema salen en
+  ese idioma. Una tarea ya enviada conserva el idioma con el que se creó.
+- **Ejemplo con aprobación**: el tercer ejemplo de la vista de tareas lleva la etiqueta *Requiere
+  aprobación* y genera un ticket para el administrador (recorrido en el [README](../README.md#probar-una-aprobación-paso-a-paso)).
 
 ### Añadir un idioma
 
 1. Copiar `static/i18n/es.json` a `static/i18n/<código>.json` y traducir los valores.
 2. Añadir la bandera como `static/flags/<bandera>.svg`.
 3. Añadir una línea a `LANGUAGES` en `static/js/i18n.js`.
+4. Añadir el idioma a `LANGUAGES` y una traducción por clave a `MESSAGES` en
+   `src/ops_platform/languages.py` (textos del sistema y prompts).
 
-Una prueba (`tests/test_ui.py`) falla si a algún idioma le faltan claves o su bandera.
+Las pruebas (`tests/test_ui.py` y `tests/test_languages.py`) fallan si a algún idioma le faltan
+claves, su bandera o los textos del sistema.
 
 ## Seguridad
 

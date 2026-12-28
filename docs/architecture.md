@@ -19,7 +19,7 @@ El código vive en `src/ops_platform/`. Cada capa es un paquete con una responsa
 | `worker` | Proceso que consume la cola y ejecuta el grafo |
 | `api` | API REST y archivos de la interfaz; encola tareas y consulta su estado |
 
-Los módulos base `settings`, `errors` y `logging_config` no dependen de ninguna capa y pueden importarse desde todas.
+Los módulos base `settings`, `errors`, `logging_config`, `retry` y `languages` (idiomas de salida y catálogo de textos del sistema) no dependen de ninguna capa y pueden importarse desde todas.
 
 ## Dependencias permitidas
 

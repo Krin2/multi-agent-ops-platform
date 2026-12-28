@@ -217,7 +217,7 @@ La organización por capas y sus reglas de dependencia (verificadas por una prue
 
 ## Calidad y seguridad
 
-- Más de 430 pruebas, con modelos y servicios simulados; las de integración y e2e usan servicios reales.
+- Más de 460 pruebas, con modelos y servicios simulados; las de integración y e2e usan servicios reales.
 - `ruff` (incluidas las reglas `ASYNC` y `S`), dependencias fijadas, Python 3.12+.
 - **Todo asíncrono**: una auditoría automática prohíbe `requests`, `time.sleep`, Redis síncrono y
   `.invoke()` en el código, y mide que el event loop no se bloquee bajo carga.
