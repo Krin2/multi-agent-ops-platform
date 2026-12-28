@@ -37,7 +37,7 @@ def graph_for(saver, settings):
 
 async def test_state_survives_a_new_checkpointer_connection(settings):
     """Simula un reinicio del worker: otra conexión lee el estado que dejó la anterior."""
-    thread = {"configurable": {"thread_id": "persist-test-1"}}
+    thread = {"configurable": {"thread_id": "persist-" + os.urandom(4).hex()}}
     async with open_checkpointer(settings) as first:
         await graph_for(first, settings).ainvoke(initial_state(scenarios.QUERY), thread)
 

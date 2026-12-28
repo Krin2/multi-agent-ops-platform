@@ -17,6 +17,7 @@ from langgraph.types import Command
 
 from ops_platform.graph import initial_state
 from ops_platform.infra import JobStore, QueueMessage, Status
+from ops_platform.observability import record_result, trace_job
 from ops_platform.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -50,20 +51,26 @@ async def run_job(message: QueueMessage, graph, store: JobStore, settings: Setti
             else initial_state(job.query)
         )
         config = {"configurable": {"thread_id": job_id}}
-        result = await asyncio.wait_for(
-            graph.ainvoke(graph_input, config), timeout=settings.job_timeout_seconds
-        )
-        interrupts = result.get("__interrupt__")
-        if interrupts:
-            await store.update(
-                job_id, status=Status.WAITING_APPROVAL, pending_approval=interrupts[0].value
+        with trace_job(
+            job_id, job.query, message.kind, user_id=job.owner_id, user_role=job.owner_role
+        ) as span:
+            result = await asyncio.wait_for(
+                graph.ainvoke(graph_input, config), timeout=settings.job_timeout_seconds
             )
-            return
-        approval = result.get("approval")
-        rejected = bool(approval) and not approval["approved"]
+            interrupts = result.get("__interrupt__")
+            if interrupts:
+                record_result(span, Status.WAITING_APPROVAL.value, "ESPERANDO APROBACIÓN HUMANA")
+                await store.update(
+                    job_id, status=Status.WAITING_APPROVAL, pending_approval=interrupts[0].value
+                )
+                return
+            approval = result.get("approval")
+            rejected = bool(approval) and not approval["approved"]
+            final = Status.REJECTED if rejected else Status.DONE
+            record_result(span, final.value, result["final_answer"])
         await store.update(
             job_id,
-            status=Status.REJECTED if rejected else Status.DONE,
+            status=final,
             result=result["final_answer"],
             approval=approval,
             order=result.get("order"),

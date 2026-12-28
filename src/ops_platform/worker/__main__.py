@@ -7,6 +7,7 @@ import logging
 from ops_platform.graph import AgentModels, build_graph
 from ops_platform.infra import JobStore, create_redis
 from ops_platform.logging_config import configure_logging
+from ops_platform.observability import flush, init_tracing
 from ops_platform.rag.retrieval import HybridRetriever
 from ops_platform.settings import get_settings
 from ops_platform.worker.checkpointing import open_checkpointer
@@ -18,6 +19,7 @@ logger = logging.getLogger("ops_platform.worker")
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    init_tracing(settings)
     redis = create_redis(settings)
     store = JobStore(redis, settings.job_ttl_seconds, settings.lease_seconds)
     retriever = HybridRetriever.from_settings(settings)
@@ -29,6 +31,7 @@ async def main() -> None:
             logger.info("Worker listo", extra={"concurrency": settings.worker_concurrency})
             await worker_loop(graph, store, settings)
     finally:
+        flush()
         await retriever.aclose()
         await redis.aclose()
 

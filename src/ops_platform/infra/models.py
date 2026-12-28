@@ -27,6 +27,7 @@ class Job(BaseModel):
     status: Status
     query: str
     owner_id: str | None = None
+    owner_role: str | None = None
     created_at: str
     updated_at: str
     result: str | None = None
