@@ -17,6 +17,7 @@ from langgraph.types import Command
 
 from ops_platform.graph import initial_state
 from ops_platform.infra import JobStore, QueueMessage, Status
+from ops_platform.languages import msg
 from ops_platform.observability import record_result, trace_job
 from ops_platform.settings import Settings
 
@@ -49,12 +50,12 @@ async def run_job(
     heartbeat = asyncio.create_task(_heartbeat(store, job_id))
     try:
         if message.kind == "reindex":
-            await _run_reindex(message, job_id, store, settings, reindex)
+            await _run_reindex(message, job_id, store, settings, reindex, job.language)
             return
         graph_input = (
             Command(resume=message.decision)
             if message.kind == "resume"
-            else initial_state(job.query)
+            else initial_state(job.query, job.language)
         )
         config = {"configurable": {"thread_id": job_id}}
         with trace_job(
@@ -82,13 +83,13 @@ async def run_job(
             order=result.get("order"),
         )
     except asyncio.CancelledError:
-        await store.update(job_id, status=Status.FAILED, error="Worker detenido durante el job.")
+        await store.update(job_id, status=Status.FAILED, error=msg("worker_stopped", job.language))
         raise
     except TimeoutError:
         await store.update(
             job_id,
             status=Status.FAILED,
-            error=f"Tiempo excedido ({settings.job_timeout_seconds} s).",
+            error=msg("timeout", job.language, seconds=settings.job_timeout_seconds),
         )
     except Exception as error:  # el job nunca debe quedar en RUNNING
         logger.exception("Job fallido", extra={"job_id": job_id})
@@ -100,7 +101,9 @@ async def run_job(
         await store.release(job_id)
 
 
-async def _run_reindex(message, job_id: str, store: JobStore, settings: Settings, reindex) -> None:
+async def _run_reindex(
+    message, job_id: str, store: JobStore, settings: Settings, reindex, language: str = "es"
+) -> None:
     """Reindexa la base de conocimiento y publica su estado para `GET /kb/status`."""
     if reindex is None:
         raise RuntimeError("Este worker no puede reindexar.")
@@ -109,9 +112,9 @@ async def _run_reindex(message, job_id: str, store: JobStore, settings: Settings
     kb.last_job_id = job_id
     await store.set_kb_status(kb)
     failed = [name for name, s in kb.stores.items() if not s.get("ok")]
-    summary = f"Indexados {kb.chunks} fragmentos de {kb.documents} documentos."
+    summary = msg("reindex_summary", language, chunks=kb.chunks, documents=kb.documents)
     if failed:
-        summary += " Almacenes con error: " + ", ".join(failed) + "."
+        summary += " " + msg("reindex_failed_stores", language, stores=", ".join(failed))
     await store.update(job_id, status=Status.DONE, result=summary)
 
 

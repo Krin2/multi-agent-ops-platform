@@ -32,6 +32,7 @@ from ops_platform.auth import UserStore, create_token, demo_accounts, seed_demo_
 from ops_platform.auth.models import DemoAccount, LoginRequest, TokenResponse
 from ops_platform.errors import AuthenticationError, ConfigurationError
 from ops_platform.infra import Job, JobStore, KnowledgeStatus, QueueMessage, Status, create_redis
+from ops_platform.languages import msg
 from ops_platform.settings import Settings, get_settings
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -120,7 +121,11 @@ def create_app(
     ) -> TaskAccepted:
         job_id = uuid.uuid4().hex
         await jobs.create(
-            job_id, body.query, owner_id=principal.id, owner_role=principal.role.value
+            job_id,
+            body.query,
+            owner_id=principal.id,
+            owner_role=principal.role.value,
+            language=body.language,
         )
         await jobs.enqueue(QueueMessage(job_id=job_id))
         return TaskAccepted(job_id=job_id, status=Status.PENDING, status_url=f"/tasks/{job_id}")
@@ -187,7 +192,11 @@ def create_app(
         """Encola un reindexado. Es un job más: se sigue en `GET /tasks/{id}`."""
         job_id = uuid.uuid4().hex
         await jobs.create(
-            job_id, "Reindexar la base de conocimiento", principal.id, principal.role.value
+            job_id,
+            msg("reindex_query", body.language),
+            principal.id,
+            principal.role.value,
+            language=body.language,
         )
         await jobs.enqueue(
             QueueMessage(job_id=job_id, kind="reindex", decision={"force": body.force})

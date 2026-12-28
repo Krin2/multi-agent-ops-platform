@@ -36,7 +36,7 @@ export function mountApprovals(root) {
       { class: "card approval" },
       h("p", { class: "muted small" }, `${formatDate(job.created_at)} · ${job.job_id.slice(0, 8)}`),
       h("p", { class: "job-query" }, job.query),
-      h("p", { class: "notice" }, `${t("approvals.reason")}: ${job.pending_approval?.reason || ""}`),
+      h("p", { class: "notice" }, `${t("approvals.reason")}: ${t("approvals.reasonText", { total: formatMoney(proposal.total_cost_usd ?? 0) })}`),
       h(
         "dl",
         { class: "kvs" },

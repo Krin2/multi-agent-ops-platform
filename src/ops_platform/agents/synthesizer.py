@@ -5,8 +5,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from ops_platform.agents.base import user_query
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.state import OrchestratorState, contributions_from
+from ops_platform.languages import language_instruction
 
-PROMPT = """Redactas la respuesta final para el dueño de una tienda, en español y en pocas líneas.
+PROMPT = """Redactas la respuesta final para el dueño de una tienda, en pocas líneas.
 
 - Usa solo los aportes recibidos. Empieza por la conclusión.
 - Cita los documentos entre corchetes con su `id` completo, tal como figura en las fuentes, por ejemplo [VEN-AROMA] o [policies/devoluciones-y-garantia]. Nunca lo abrevies.
@@ -38,7 +39,8 @@ def make_synthesizer_node(models: AgentModels):
             parts.append(
                 f"Tu borrador anterior fue rechazado: {state['feedback']}\n{previous[-1]['output']}"
             )
-        reply = await writer.ainvoke([SystemMessage(PROMPT), HumanMessage("\n\n".join(parts))])
+        prompt = f"{PROMPT}\n- {language_instruction(state.get('language'))}"
+        reply = await writer.ainvoke([SystemMessage(prompt), HumanMessage("\n\n".join(parts))])
         answer = reply.text
         contribution = {
             "agent": "synthesizer",

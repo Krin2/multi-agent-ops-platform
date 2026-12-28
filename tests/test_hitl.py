@@ -50,6 +50,17 @@ async def test_proposal_cost_is_computed_in_code():
     assert await build_proposal(retriever, "Cafetera Aroma X", 5001, "x") is None
 
 
+@pytest.mark.parametrize("name", ["Aroma X", "  cafetera   AROMA x ", "Cafetera Aroma X"])
+async def test_an_abbreviated_product_name_still_resolves_to_the_stock_record(name):
+    proposal = await build_proposal(FakeRetriever(), name, 100, "motivo")
+    assert proposal is not None and proposal["product"] == "Cafetera Aroma X"
+
+
+async def test_an_unrelated_or_empty_product_is_not_guessed():
+    assert await build_proposal(FakeRetriever(), "Molinillo Zeta", 10, "x") is None
+    assert await build_proposal(FakeRetriever(), "", 10, "x") is None
+
+
 async def test_graph_pauses_before_executing_and_resumes_when_approved():
     graph = graph_for(critical_model())
 

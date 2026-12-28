@@ -1,6 +1,6 @@
 import { api, session } from "../api.js";
 import { h } from "../dom.js";
-import { formatDate, formatMoney, t } from "../i18n.js";
+import { formatDate, formatMoney, language, t } from "../i18n.js";
 
 const ACTIVE = new Set(["PENDING", "RUNNING"]);
 const POLL_MS = 2500;
@@ -48,7 +48,17 @@ export function mountTasks(root) {
     "div",
     { class: "chips" },
     ...["tasks.example1", "tasks.example2", "tasks.example3"].map((key) =>
-      h("button", { type: "button", class: "chip", onClick: () => { textarea.value = t(key); textarea.focus(); } }, t(key)),
+      h(
+        "button",
+        {
+          type: "button",
+          class: key === "tasks.example3" ? "chip chip-approval" : "chip",
+          title: key === "tasks.example3" ? t("tasks.exampleApproval") : undefined,
+          onClick: () => { textarea.value = t(key); textarea.focus(); },
+        },
+        key === "tasks.example3" ? h("span", { class: "chip-tag" }, t("tasks.tagApproval")) : null,
+        t(key),
+      ),
     ),
   );
   textarea.setAttribute("placeholder", t("tasks.placeholder"));
@@ -66,7 +76,7 @@ export function mountTasks(root) {
         send.disabled = true;
         error.hidden = true;
         try {
-          await api.createTask(query);
+          await api.createTask(query, language());
           textarea.value = "";
           await refresh();
         } catch {
