@@ -1,5 +1,7 @@
 # Plan de trabajo
 
+> Estado: ejecutado. Cada rama del plan se integró mediante su pull request; las decisiones y sus motivos están en [adr](adr/README.md) y la evidencia en [evidence/e2e.md](evidence/e2e.md).
+
 Consolidación de los módulos 1 a 7 en un único repositorio. Cada tarea se resuelve en una rama propia, que sale de `main` y se integra mediante pull request con commits convencionales (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
 
 ## Requisitos de partida

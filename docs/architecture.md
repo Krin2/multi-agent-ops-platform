@@ -1,6 +1,6 @@
 # Arquitectura
 
-Este documento describe la organización del código y las reglas de dependencia entre capas. Se amplía en cada etapa del desarrollo; el plan está en [PLAN.md](PLAN.md).
+Este documento describe la organización del código y las reglas de dependencia entre capas. El plan está en [PLAN.md](PLAN.md) y las decisiones en [adr](adr/README.md).
 
 ## Capas
 
