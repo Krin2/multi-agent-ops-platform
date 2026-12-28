@@ -11,7 +11,9 @@ PROMPT = """Redactas la respuesta final para el dueño de una tienda, en españo
 - Usa solo los aportes recibidos. Empieza por la conclusión.
 - Cita los documentos entre corchetes con su `id`, por ejemplo [VEN-AROMA].
 - Copia las cifras tal como aparecen; no hagas cuentas ni escribas cifras nuevas.
-- Si hay advertencias o datos faltantes, dilo con claridad."""
+- Si hay advertencias o datos faltantes, dilo con claridad.
+- Texto plano, sin Markdown (nada de asteriscos ni encabezados).
+- Si se pide ejecutar una orden, recomienda y describe la orden propuesta. No afirmes que falta aprobación ni que no se emitió: el sistema pide la aprobación humana después y agrega el resultado al final."""
 
 
 def cited_sources(answer: str, state: OrchestratorState) -> list[str]:

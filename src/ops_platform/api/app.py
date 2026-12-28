@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.staticfiles import StaticFiles
 from redis.exceptions import RedisError
 
 from ops_platform.api.deps import AdminOnly, CurrentUser, get_store, get_users
@@ -31,6 +33,9 @@ from ops_platform.auth.models import DemoAccount, LoginRequest, TokenResponse
 from ops_platform.errors import AuthenticationError, ConfigurationError
 from ops_platform.infra import Job, JobStore, KnowledgeStatus, QueueMessage, Status, create_redis
 from ops_platform.settings import Settings, get_settings
+
+STATIC_DIR = Path(__file__).parent / "static"
+UI_CSP = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
 
 
 def create_app(
@@ -194,4 +199,20 @@ def create_app(
         await jobs.ping()
         return Health(status="ok", queue_length=await jobs.queue_length())
 
+    # --- Interfaz web: archivos estáticos, sin paso de build ---
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/ui"):
+            response.headers.setdefault("Content-Security-Policy", UI_CSP)
+        return response
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> RedirectResponse:
+        return RedirectResponse("/ui/")
+
+    app.mount("/ui", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
     return app
