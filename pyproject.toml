@@ -55,7 +55,10 @@ ops_platform = ["api/static/**/*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["integration: requiere un servicio externo (Chroma, Redis); se omite si no está disponible"]
+markers = [
+    "integration: requiere un servicio externo (Chroma, Redis); se omite si no está disponible",
+    "e2e: recorre la pila real por HTTP (E2E_BASE_URL); se omite si no está definida",
+]
 testpaths = ["tests"]
 pythonpath = ["src"]
 

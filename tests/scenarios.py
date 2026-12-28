@@ -23,9 +23,12 @@ REVIEWS = {
 }
 
 
-def decide(next_agent: str, review: str = "", instruction: str = "") -> AIMessage:
+def decide(
+    next_agent: str, review: str = "", instruction: str = "", analysis_needed: bool = True
+) -> AIMessage:
     return call(
         "Decision",
+        analysis_needed=analysis_needed,
         review=review or REVIEWS[next_agent],
         next_agent=next_agent,
         instruction=instruction or INSTRUCTIONS[next_agent],

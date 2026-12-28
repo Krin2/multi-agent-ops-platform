@@ -121,3 +121,14 @@ async def test_each_thread_keeps_its_own_state(graph_input):
     saved = await graph.aget_state(config)
     assert saved.values["task_completed"] and saved.values["final_answer"]
     assert (await graph.aget_state({"configurable": {"thread_id": "otro"}})).values == {}
+
+
+async def test_data_only_question_skips_the_analyst():
+    model = scripted(
+        scenarios.decide("research", analysis_needed=False),
+        *scenarios.research(),
+        scenarios.decide("synthesize", "La investigación alcanza.", analysis_needed=False),
+        AIMessage("Las ventas fueron 410 y 486 unidades [VEN-AROMA]."),
+    )
+    nodes, state = await play(model)
+    assert "analyst" not in nodes and state["task_completed"] and not state["warnings"]

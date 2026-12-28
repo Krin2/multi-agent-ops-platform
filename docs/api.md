@@ -61,7 +61,7 @@ El requisito es que nada bloquee el event loop. Se comprueba en tres niveles:
   ni el cliente de Redis síncrono; ninguna función `async` llama a `open`, `read_text`,
   `time.sleep` ni a `.invoke()`/`.batch()` de LangChain (se usa `ainvoke`).
 - **Medición**: un temporizador de 10 ms corre mientras la API atiende 8 logins simultáneos y 200
-  tareas concurrentes; el retraso máximo del loop debe ser menor que 150 ms y 500 ms. Con el hash
+  tareas concurrentes; el retraso máximo del loop debe ser menor que 150 ms (logins) y 1,5 s (ráfaga de 200 tareas). Con el hash
   Argon2 ejecutado dentro del loop el retraso medido es de ~800 ms, así que la prueba lo detecta.
 
 Los trabajos de CPU o de E/S de archivos (hash de contraseñas, lectura del índice local, BM25,

@@ -21,7 +21,8 @@ supervisor ─► research ─┐
 ## Garantías en código
 
 El modelo propone y el código decide (`apply_guards`): no se puede sintetizar sin investigar y
-analizar, cada agente tiene `MAX_REVISIONS` reintentos, y el grafo se corta a los `MAX_STEPS` pasos.
+analizar (salvo en consultas de solo datos o políticas: el Supervisor marca `analysis_needed=false` y,
+si la investigación quedó `ok`, el Analista se omite), cada agente tiene `MAX_REVISIONS` reintentos, y el grafo se corta a los `MAX_STEPS` pasos.
 El validador rechaza una respuesta con fuentes que nadie consultó o cifras que ninguna herramienta
 produjo; tras agotar los reintentos la entrega va marcada con una advertencia.
 

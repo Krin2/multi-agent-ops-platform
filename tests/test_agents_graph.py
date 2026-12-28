@@ -103,3 +103,15 @@ def test_unsupported_numbers():
     evidence = "486 / 90 * 45 = 243.0; variación 18.5366; total 1571"
     assert unsupported_numbers("Creció 18,54 % (19 %), 243 de 1.571 [RES-AROMA-3]", evidence) == []
     assert unsupported_numbers("Déficit de 103 unidades", evidence) == ["103"]
+
+
+def test_analyst_is_skipped_only_for_data_only_requests_with_good_research():
+    research = [made("research")]
+    assert apply_guards(research, "synthesize", 2, SETTINGS, analysis_needed=False) == (
+        "synthesize",
+        "",
+    )
+    # Sin esa marca, o con investigación incompleta, el analista sigue siendo obligatorio.
+    assert apply_guards(research, "synthesize", 2, SETTINGS)[0] == "analyst"
+    weak = [made("research", "needs_data")]
+    assert apply_guards(weak, "synthesize", 2, SETTINGS, analysis_needed=False)[0] != "synthesize"

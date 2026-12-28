@@ -9,7 +9,7 @@ from ops_platform.agents.state import OrchestratorState, contributions_from
 PROMPT = """Redactas la respuesta final para el dueño de una tienda, en español y en pocas líneas.
 
 - Usa solo los aportes recibidos. Empieza por la conclusión.
-- Cita los documentos entre corchetes con su `id`, por ejemplo [VEN-AROMA].
+- Cita los documentos entre corchetes con su `id` completo, tal como figura en las fuentes, por ejemplo [VEN-AROMA] o [policies/devoluciones-y-garantia]. Nunca lo abrevies.
 - Copia las cifras tal como aparecen; no hagas cuentas ni escribas cifras nuevas.
 - Si hay advertencias o datos faltantes, dilo con claridad.
 - Texto plano, sin Markdown (nada de asteriscos ni encabezados).
