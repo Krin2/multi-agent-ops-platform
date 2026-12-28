@@ -34,8 +34,10 @@ async def current_status(settings: Settings) -> KnowledgeStatus:
     manifest = await ChunkStore(settings.index_dir).read_manifest()
     if manifest is None:
         return KnowledgeStatus()
+    chunks = await ChunkStore(settings.index_dir).read_chunks()
     return KnowledgeStatus(
         version=manifest.version,
+        documents=len({c.metadata.get("doc_id", c.id) for c in chunks}),
         chunks=manifest.chunk_count,
         embedding_model=manifest.embedding_model,
         stores={name: s.model_dump() for name, s in manifest.stores.items()},

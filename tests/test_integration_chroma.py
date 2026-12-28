@@ -7,9 +7,9 @@ Se omite si no hay servidor. Para ejecutarla:
 """
 
 import os
-import socket
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from ops_platform.rag.models import Chunk
@@ -20,11 +20,12 @@ PORT = int(os.environ.get("CHROMA_TEST_PORT", "8000"))
 
 
 def server_is_up() -> bool:
+    """Chroma responde a su heartbeat; otro servicio en el mismo puerto no cuenta."""
     try:
-        with socket.create_connection((HOST, PORT), timeout=1):
-            return True
-    except OSError:
+        reply = httpx.get(f"http://{HOST}:{PORT}/api/v2/heartbeat", timeout=1)
+    except httpx.HTTPError:
         return False
+    return reply.status_code == 200
 
 
 pytestmark = [
