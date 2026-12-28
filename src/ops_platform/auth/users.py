@@ -6,6 +6,7 @@ clave de búsqueda; el `id` es el que circula en tokens, dueños de jobs y traza
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 
@@ -39,14 +40,17 @@ class UserStore:
             id=existing.id if existing else uuid.uuid4().hex,
             email=email,
             role=role,
-            password_hash=hash_password(password),
+            password_hash=await asyncio.to_thread(hash_password, password),
         )
         await self.redis.hset(self.key(email), mapping={**user.model_dump(), "role": role.value})
         return user
 
     async def authenticate(self, email: str, password: str) -> User:
         user = await self.get(email)
-        if not verify_password(password, user.password_hash if user else None) or user is None:
+        stored = user.password_hash if user else None
+        # Argon2 es intencionadamente lento y usa CPU: va a un hilo para no frenar el event loop.
+        valid = await asyncio.to_thread(verify_password, password, stored)
+        if not valid or user is None:
             raise AuthenticationError("Correo o contraseña incorrectos.")
         return user
 
