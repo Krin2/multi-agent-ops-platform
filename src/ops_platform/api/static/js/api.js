@@ -58,9 +58,9 @@ export const api = {
   demoAccounts: () => request("GET", "/auth/demo-accounts"),
   tasks: () => request("GET", "/tasks?limit=100"),
   task: (id) => request("GET", `/tasks/${id}`),
-  createTask: (query) => request("POST", "/tasks", { query }),
+  createTask: (query, language) => request("POST", "/tasks", { query, language }),
   approve: (id, approved, comment) =>
     request("POST", `/tasks/${id}/approve`, { approved, comment }),
   kbStatus: () => request("GET", "/kb/status"),
-  reindex: (force) => request("POST", "/kb/reindex", { force }),
+  reindex: (force, language) => request("POST", "/kb/reindex", { force, language }),
 };

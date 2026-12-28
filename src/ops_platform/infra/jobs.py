@@ -63,7 +63,12 @@ class JobStore:
         return f"owner:{owner_id}:jobs"
 
     async def create(
-        self, job_id: str, query: str, owner_id: str | None = None, owner_role: str | None = None
+        self,
+        job_id: str,
+        query: str,
+        owner_id: str | None = None,
+        owner_role: str | None = None,
+        language: str = "es",
     ) -> None:
         stamp = now()
         fields = {
@@ -72,6 +77,7 @@ class JobStore:
             "query": query,
             "owner_id": owner_id,
             "owner_role": owner_role,
+            "language": language,
             "created_at": stamp,
             "updated_at": stamp,
         }

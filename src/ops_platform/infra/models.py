@@ -28,6 +28,7 @@ class Job(BaseModel):
     query: str
     owner_id: str | None = None
     owner_role: str | None = None
+    language: str = "es"  # idioma en el que se redacta lo que lee el usuario
     created_at: str
     updated_at: str
     result: str | None = None

@@ -12,6 +12,8 @@ from langchain_core.messages import HumanMessage
 from langgraph.graph import MessagesState
 from typing_extensions import TypedDict
 
+from ops_platform.languages import DEFAULT_LANGUAGE, normalize
+
 AgentName = Literal["research", "analyst", "synthesizer"]
 Route = Literal["research", "analyst", "synthesize"]
 Status = Literal["ok", "needs_data", "error"]
@@ -45,11 +47,13 @@ class OrchestratorState(MessagesState):
     proposal: dict | None  # acción crítica propuesta (orden de reposición)
     approval: dict | None  # decisión humana: {"approved": bool, "comment": str}
     order: dict | None  # orden ejecutada tras la aprobación
+    language: str  # idioma de lo que lee el usuario (código de `ops_platform.languages`)
 
 
-def initial_state(query: str) -> OrchestratorState:
+def initial_state(query: str, language: str = DEFAULT_LANGUAGE) -> OrchestratorState:
     """Estado de partida para una solicitud del usuario."""
     return {
+        "language": normalize(language),
         "messages": [HumanMessage(query)],
         "next_agent": "research",
         "instruction": "",

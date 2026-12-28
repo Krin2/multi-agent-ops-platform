@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from ops_platform.agents.base import user_query
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.state import Contribution, OrchestratorState, Route
+from ops_platform.languages import msg
 from ops_platform.settings import Settings
 
 PROMPT = """Eres el Supervisor de un equipo de análisis de una tienda. Dada la conversación actual, decide quién debe intervenir ahora o si es momento de finalizar.
@@ -64,6 +65,7 @@ def apply_guards(
     step: int,
     settings: Settings,
     analysis_needed: bool = True,
+    language: str | None = None,
 ) -> tuple[Route, str]:
     """Ruta definitiva y, si hubo que cortar por un límite, la advertencia."""
     calls = Counter(c["agent"] for c in contributions)
@@ -104,9 +106,9 @@ def apply_guards(
             route = "research"
 
     if step >= settings.max_steps and route != "synthesize":
-        return "synthesize", f"Se alcanzó el límite de {settings.max_steps} pasos."
+        return "synthesize", msg("steps_limit", language, n=settings.max_steps)
     if route != "synthesize" and not available(route):
-        warning = f"El agente {route} agotó sus {settings.max_revisions} revisiones."
+        warning = msg("revisions_exhausted", language, agent=route, n=settings.max_revisions)
         if route == "research" and stale and available("analyst"):
             return "analyst", warning
         return "synthesize", warning
@@ -136,7 +138,7 @@ def make_supervisor_node(models: AgentModels, settings: Settings):
     async def supervisor(state: OrchestratorState) -> dict:
         step = state["step_count"] + 1
         if step >= settings.max_steps:  # sin consultar al modelo: hay que cerrar
-            warning = f"Se alcanzó el límite de {settings.max_steps} pasos."
+            warning = msg("steps_limit", state.get("language"), n=settings.max_steps)
             return {
                 "next_agent": "synthesize",
                 "instruction": DEFAULT_INSTRUCTIONS["synthesize"],
@@ -150,6 +152,7 @@ def make_supervisor_node(models: AgentModels, settings: Settings):
             step,
             settings,
             decision.analysis_needed,
+            state.get("language"),
         )
         instruction, review = decision.instruction, decision.review
         if route != decision.next_agent:

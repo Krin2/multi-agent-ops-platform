@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { h } from "../dom.js";
-import { formatDate, t } from "../i18n.js";
+import { formatDate, language, t } from "../i18n.js";
 
 export function mountKnowledge(root) {
   let status = null;
@@ -14,7 +14,7 @@ export function mountKnowledge(root) {
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      reindexJob = (await api.reindex(force.checked)).job_id;
+      reindexJob = (await api.reindex(force.checked, language())).job_id;
       poll();
     } catch {
       message.textContent = t("common.error");

@@ -43,6 +43,16 @@ transitorios o salida inválida) y, si no alcanza, Anthropic con otros 3. En los
 llamada es una cadena LCEL (`with_resilience`); en los especialistas con herramientas, middleware de
 `create_agent` (`ModelFallbackMiddleware` por fuera de `ModelRetryMiddleware`).
 
+## Idioma de salida
+
+`POST /tasks` recibe `language` (`es` o `en`); queda en el job y en el estado del grafo. Lo que
+redacta el modelo (respuesta final y motivo de la orden) recibe el idioma en su prompt; los textos
+fijos del sistema (advertencias, notas de la orden, errores del worker) salen del catálogo
+`ops_platform/languages.py`, que `tests/test_languages.py` obliga a mantener completo. Los datos de
+la base están en español: el sintetizador los traduce y conserva ids, cifras y nombres de producto.
+Para añadir un idioma: una entrada en `LANGUAGES`, una traducción por clave en `MESSAGES` y el JSON
+de la interfaz. Una tarea ya enviada conserva el idioma con el que se creó.
+
 ## Probar sin costo
 
 `tests/fakes.py` y `tests/scenarios.py` guionan las respuestas del modelo; el grafo, las guardas, las
@@ -56,7 +66,7 @@ Si la persona pide *ejecutar* una orden de reposición (no solo una recomendaci�
 el grafo sigue `propose_action → approval → execute_action` (`agents/hitl.py`):
 
 1. **`propose_action`**: el modelo propone producto y cantidad; el código valida que el producto
-   exista en la base, acota la cantidad (1–5000) y calcula el costo con el dato real. Si no es
+   exista en la base (acepta una abreviatura solo si identifica a un único producto: «Aroma X»), acota la cantidad (1–5000) y calcula el costo con el dato real. Si no es
    válida, termina sin pausar y lo informa.
 2. **`approval`**: `interrupt()` pausa el grafo. El checkpoint queda en Redis y el job pasa a
    `WAITING_APPROVAL` con la propuesta. Solo un administrador la resuelve (`POST /tasks/{id}/approve`).

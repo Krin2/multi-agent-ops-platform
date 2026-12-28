@@ -25,6 +25,7 @@ from ops_platform.agents.base import user_query
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.state import OrchestratorState
 from ops_platform.errors import OpsPlatformError
+from ops_platform.languages import language_instruction, msg
 from ops_platform.tools.knowledge import Retriever
 
 MAX_ORDER_UNITS = 5000
@@ -32,7 +33,10 @@ MAX_ORDER_UNITS = 5000
 ACTION_REQUEST = re.compile(
     r"\b(?:gener|cre|emit|ejecut|realiz|registr|lanz|solicit|hag|hac|haz|pid|ped)\w*\b"
     r"[^.?!]{0,40}\b(?:orden|pedido)\b"
-    r"|\b(?:repón|repone|ordena|ordená|compra)\b",
+    r"|\b(?:repón|repone|ordena|ordená|compra)\b"
+    r"|\b(?:creat|generat|issu|plac|mak|submit|rais|execut|request|open)\w*\b"
+    r"[^.?!]{0,40}\b(?:order|purchase)\b"
+    r"|\b(?:restock|reorder)\b[^.?!]{0,20}\b(?:now|please)\b",
     re.IGNORECASE,
 )
 UNIT_COST = re.compile(r"costo de compra:\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
@@ -63,15 +67,27 @@ async def stock_record(retriever: Retriever, product: str):
         result = await retriever.search(f"stock costos {product}", where={"category": "stock"})
     except OpsPlatformError:
         return None
-    wanted = product.strip().lower()
-    for chunk in result.chunks:
-        if str(chunk.metadata.get("product", "")).lower() == wanted:
+    wanted = _normalize(product)
+    named = [(_normalize(str(c.metadata.get("product", ""))), c) for c in result.chunks]
+    for name, chunk in named:
+        if name and name == wanted:
             return chunk
-    return None
+    # El modelo a veces abrevia ("Aroma X" por "Cafetera Aroma X"): se acepta si identifica
+    # a un único producto de la base. Con dos candidatos distintos no se adivina.
+    partial = {
+        name: chunk
+        for name, chunk in named
+        if name and wanted and (wanted in name or name in wanted)
+    }
+    return next(iter(partial.values())) if len(partial) == 1 else None
+
+
+def _normalize(name: str) -> str:
+    return " ".join(name.lower().split())
 
 
 async def build_proposal(
-    retriever: Retriever, product: str, quantity: int, rationale: str
+    retriever: Retriever, product: str, quantity: int, rationale: str, language: str | None = None
 ) -> dict | None:
     """Propuesta validada en código: producto real, cantidad acotada y costo calculado."""
     record = await stock_record(retriever, product)
@@ -91,7 +107,7 @@ async def build_proposal(
         "supplier_lead_days": int(lead.group(1)) if lead else None,
         "rationale": rationale,
         "source": str(record.metadata.get("record_id") or record.id),
-        "critical_reason": f"Compra al proveedor por {total:,.2f} USD: efecto secundario con costo.",
+        "critical_reason": msg("order_critical_reason", language, total=f"{total:,.2f}"),
     }
 
 
@@ -105,13 +121,14 @@ def make_propose_node(models: AgentModels, retriever: Retriever):
             f"Análisis:\n{analysis[-1] if analysis else '(sin análisis)'}\n\n"
             f"Respuesta entregada:\n{state['final_answer']}"
         )
-        draft = await proposer.ainvoke([SystemMessage(PROMPT), HumanMessage(context)])
-        proposal = await build_proposal(retriever, draft.product, draft.quantity, draft.rationale)
+        lang = state.get("language")
+        prompt = f"{PROMPT}\n{language_instruction(lang)} Aplica el idioma solo al motivo."
+        draft = await proposer.ainvoke([SystemMessage(prompt), HumanMessage(context)])
+        proposal = await build_proposal(
+            retriever, draft.product, draft.quantity, draft.rationale, lang
+        )
         if proposal is None:
-            note = (
-                "\n\nNo se generó la orden de reposición: no se pudo identificar un producto "
-                "y una cantidad válidos."
-            )
+            note = "\n\n" + msg("order_not_created", lang)
             return {"proposal": None, "final_answer": state["final_answer"] + note}
         return {"proposal": proposal}
 
@@ -120,16 +137,17 @@ def make_propose_node(models: AgentModels, retriever: Retriever):
 
 def approval(state: OrchestratorState) -> dict:
     """Pausa obligatoria: no sigue hasta recibir la decisión humana."""
+    lang = state.get("language")
     decision = interrupt(
         {
             "type": "approval_required",
             "reason": state["proposal"]["critical_reason"],
             "proposal": state["proposal"],
-            "question": "¿Apruebas ejecutar esta orden de reposición?",
+            "question": msg("order_question", lang),
         }
     )
     if not isinstance(decision, dict):
-        decision = {"approved": False, "comment": "Respuesta de aprobación inválida."}
+        decision = {"approved": False, "comment": msg("approval_invalid", lang)}
     return {
         "approval": {
             "approved": decision.get("approved") is True,
@@ -140,17 +158,22 @@ def approval(state: OrchestratorState) -> dict:
 
 def execute_action(state: OrchestratorState) -> dict:
     """Efecto secundario (simulado): emite la orden. Solo emite si hubo aprobación."""
+    lang = state.get("language")
     comment = state["approval"]["comment"]
     if not state["approval"]["approved"]:
-        note = "\n\nOrden de reposición rechazada por el aprobador; no se ejecutó ninguna acción."
+        note = "\n\n" + msg("order_rejected", lang)
         if comment:
-            note += f" Motivo: {comment}"
+            note += " " + msg("order_rejected_reason", lang, comment=comment)
         return {"final_answer": state["final_answer"] + note, "messages": [AIMessage(note.strip())]}
     proposal = state["proposal"]
     order = {**proposal, "order_id": f"OC-{uuid.uuid4().hex[:8].upper()}", "status": "EMITIDA"}
-    note = (
-        f"\n\nOrden {order['order_id']} emitida: {order['quantity']} unidades de "
-        f"{order['product']} por {order['total_cost_usd']:,.2f} USD (aprobada)."
+    note = "\n\n" + msg(
+        "order_issued",
+        lang,
+        order_id=order["order_id"],
+        quantity=order["quantity"],
+        product=order["product"],
+        total=f"{order['total_cost_usd']:,.2f}",
     )
     return {
         "order": order,

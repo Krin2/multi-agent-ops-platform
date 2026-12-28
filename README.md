@@ -38,6 +38,22 @@ La pantalla de acceso tiene botones de acceso rápido para ambas cuentas.
 Son credenciales **solo de demostración**: se definen en `.env.example`, se crean al arrancar y no dan
 acceso a nada fuera del proyecto. Con las variables `DEMO_*` vacías no se crea ninguna cuenta.
 
+### Probar una aprobación (paso a paso)
+
+Una orden de reposición es una acción crítica: el grafo se pausa y espera a un administrador.
+
+1. Entra como **Usuario** (botón de acceso rápido) y, en *Ejemplos*, elige el que lleva la etiqueta
+   **Requiere aprobación**: «Analiza las ventas de la Aroma X y genera una orden de reposición de
+   100 unidades». Envíalo. La tarea pasa a **Esperando aprobación**.
+2. Cierra sesión y entra como **Administrador**. En **Aprobaciones** aparece el ticket con el
+   producto, la cantidad, el costo y el plazo del proveedor.
+3. Pulsa **Aprobar** (o **Rechazar**, con un comentario opcional). El worker reanuda el grafo desde el
+   punto guardado en Redis y la tarea queda **Completada** con la orden emitida (o **Rechazada**).
+
+El usuario no puede aprobar su propia solicitud: el endpoint `POST /tasks/{id}/approve` exige el
+rol de administrador. El texto de la respuesta sale en el idioma elegido al enviar la consulta
+(`language` en `POST /tasks`: `es` o `en`).
+
 ### Probar la API
 
 ```bash
@@ -84,10 +100,64 @@ graph TD;
 	validator -.-> propose_action;
 	validator -.-> supervisor;
 	execute_action --> __end__;
+	subgraph legend[Leyenda]
+		direction TB
+		key_orchestrator("Orquestador"):::orchestrator
+		key_specialist("Especialista (usa herramientas)"):::specialist
+		key_output("Respuesta y validación"):::output
+		key_hitl("Humano en el bucle"):::hitl
+		f1[ ] -->|transición fija| f2[ ]
+		c1[ ] -.->|transición condicional| c2[ ]
+	end
+	linkStyle 0 stroke:#6b7280,stroke-width:2px
+	linkStyle 1 stroke:#6b7280,stroke-width:2px
+	linkStyle 2 stroke:#d9820b,stroke-width:2px
+	linkStyle 3 stroke:#d9820b,stroke-width:2px
+	linkStyle 4 stroke:#d9820b,stroke-width:2px
+	linkStyle 5 stroke:#6b7280,stroke-width:2px
+	linkStyle 6 stroke:#4f46e5,stroke-width:2px
+	linkStyle 7 stroke:#4f46e5,stroke-width:2px
+	linkStyle 8 stroke:#4f46e5,stroke-width:2px
+	linkStyle 9 stroke:#6b7280,stroke-width:2px
+	linkStyle 10 stroke:#4f46e5,stroke-width:2px
+	linkStyle 11 stroke:#d9820b,stroke-width:2px
+	linkStyle 12 stroke:#4f46e5,stroke-width:2px
+	linkStyle 13 stroke:#d9820b,stroke-width:2px
+	linkStyle 14 stroke:#6b7280,stroke-width:2px
+	linkStyle 15 stroke:#4f46e5,stroke-width:2px
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc
+	classDef orchestrator fill:#e0dcff,stroke:#4f46e5,stroke-width:2px,color:#171a2b
+	classDef specialist fill:#d6ecff,stroke:#2b7bd6,color:#171a2b
+	classDef output fill:#d9f3e6,stroke:#0f8a5f,color:#171a2b
+	classDef hitl fill:#ffe9c2,stroke:#d9820b,stroke-width:2px,color:#171a2b
+	class supervisor orchestrator;
+	class research specialist;
+	class analyst specialist;
+	class synthesizer output;
+	class validator output;
+	class propose_action hitl;
+	class approval hitl;
+	class execute_action hitl;
+	style legend fill:transparent,stroke:#9aa1c4,stroke-dasharray: 4 4
+	style f1 fill:transparent,stroke:transparent
+	style f2 fill:transparent,stroke:transparent
+	style c1 fill:transparent,stroke:transparent
+	style c2 fill:transparent,stroke:transparent
 ```
+
+**Cómo leer el diagrama**
+
+| Elemento | Significado |
+|---|---|
+| Línea continua gris | Transición fija: siempre ocurre (por ejemplo, `research` vuelve al `supervisor`). |
+| Línea punteada violeta | Transición condicional: una función decide el destino al ejecutar (por ejemplo, a quién delega el `supervisor`). |
+| Línea punteada naranja | Transición condicional dentro del camino de la acción crítica, que termina en la aprobación humana. |
+| Nodo violeta | Orquestador (`supervisor`). |
+| Nodo azul | Especialistas que usan herramientas (`research`, `analyst`). |
+| Nodo verde | Redacción y validación de la respuesta (`synthesizer`, `validator`). |
+| Nodo naranja | Humano en el bucle: propuesta, aprobación y ejecución de la orden. |
 
 - **supervisor** revisa cada aporte con una rúbrica y decide quién sigue; el **código** tiene la última
   palabra (guardas, límite de pasos y de revisiones).

@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage
 
 from ops_platform.agents.base import user_query
 from ops_platform.agents.state import OrchestratorState, contributions_from
+from ops_platform.languages import msg
 from ops_platform.settings import Settings
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
@@ -63,15 +64,16 @@ def check_answer(answer: str, state: OrchestratorState) -> list[str]:
         [user_query(state), *(r for c in contributions for r in c["tool_results"])]
     )
 
+    lang = state.get("language")
     problems = []
     cited, text = citations(answer, sources)
     if sources and not cited & sources:
-        problems.append("no cita ninguna fuente")
+        problems.append(msg("no_source", lang))
     if cited - sources:
-        problems.append(f"cita fuentes que nadie consultó: {', '.join(sorted(cited - sources))}")
+        problems.append(msg("unknown_sources", lang, sources=", ".join(sorted(cited - sources))))
     numbers = unsupported_numbers(text, evidence)
     if numbers:
-        problems.append(f"cifras sin respaldo en las herramientas: {', '.join(numbers)}")
+        problems.append(msg("unsupported_numbers", lang, numbers=", ".join(numbers)))
     return problems
 
 
@@ -83,16 +85,18 @@ def make_validator_node(settings: Settings):
         can_retry = (
             len(drafts) <= settings.max_revisions and state["step_count"] < settings.max_steps
         )
+        lang = state.get("language")
         if problems and can_retry:
             return {
-                "feedback": f"La validación rechazó la respuesta: {'; '.join(problems)}.",
+                "feedback": msg("validation_rejected", lang, problems="; ".join(problems)),
                 "task_completed": False,
             }
         notes = list(state["warnings"])
         if problems:
-            notes.append(f"Respuesta entregada sin superar la validación: {'; '.join(problems)}.")
+            notes.append(msg("validation_failed", lang, problems="; ".join(problems)))
         if notes:
-            answer += "\n\nAdvertencias:\n" + "\n".join(f"- {n}" for n in dict.fromkeys(notes))
+            header = msg("warnings_header", lang)
+            answer += f"\n\n{header}:\n" + "\n".join(f"- {n}" for n in dict.fromkeys(notes))
         return {
             "final_answer": answer,
             "task_completed": True,

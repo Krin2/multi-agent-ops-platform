@@ -72,6 +72,71 @@ def build_graph(
     return graph.with_config(recursion_limit=settings.recursion_limit)  # type: ignore[return-value]
 
 
+ROLES = {
+    "supervisor": "orchestrator",
+    "research": "specialist",
+    "analyst": "specialist",
+    "synthesizer": "output",
+    "validator": "output",
+    "propose_action": "hitl",
+    "approval": "hitl",
+    "execute_action": "hitl",
+}
+ROLE_STYLES = {
+    "orchestrator": "fill:#e0dcff,stroke:#4f46e5,stroke-width:2px,color:#171a2b",
+    "specialist": "fill:#d6ecff,stroke:#2b7bd6,color:#171a2b",
+    "output": "fill:#d9f3e6,stroke:#0f8a5f,color:#171a2b",
+    "hitl": "fill:#ffe9c2,stroke:#d9820b,stroke-width:2px,color:#171a2b",
+}
+ROLE_LEGEND = {
+    "orchestrator": "Orquestador",
+    "specialist": "Especialista (usa herramientas)",
+    "output": "Respuesta y validación",
+    "hitl": "Humano en el bucle",
+}
+FIXED_EDGE = "stroke:#6b7280,stroke-width:2px"
+CONDITIONAL_EDGE = "stroke:#4f46e5,stroke-width:2px"
+HITL_EDGE = "stroke:#d9820b,stroke-width:2px"
+
+
+def _is_edge(line: str) -> bool:
+    return line.startswith("\t") and ("-->" in line or "-.->" in line or ".->" in line)
+
+
 def mermaid(graph: CompiledStateGraph) -> str:
-    """Diagrama del grafo compilado; el README lo incluye y una prueba verifica que coincida."""
-    return graph.get_graph().draw_mermaid().strip()
+    """Diagrama del grafo compilado, con colores por rol y leyenda de líneas.
+
+    El README lo incluye y una prueba verifica que coincida. Línea continua: transición fija;
+    línea punteada: transición condicional (la decide una función al ejecutar).
+    """
+    lines = graph.get_graph().draw_mermaid().strip().splitlines()
+    last_edge = max(i for i, line in enumerate(lines) if _is_edge(line))
+    edges = [line for line in lines if _is_edge(line)]
+
+    extra = ["\tsubgraph legend[Leyenda]", "\t\tdirection TB"]
+    extra += [f'\t\tkey_{role}("{label}"):::{role}' for role, label in ROLE_LEGEND.items()]
+    extra += [
+        "\t\tf1[ ] -->|transición fija| f2[ ]",
+        "\t\tc1[ ] -.->|transición condicional| c2[ ]",
+        "\tend",
+    ]
+    styles = []
+    for index, line in enumerate(edges):
+        hitl = any(node in line for node in ("propose_action", "approval", "execute_action"))
+        conditional = "-." in line
+        styles.append(
+            f"\tlinkStyle {index} "
+            + (HITL_EDGE if hitl else CONDITIONAL_EDGE if conditional else FIXED_EDGE)
+        )
+    styles.append(f"\tlinkStyle {len(edges)} {FIXED_EDGE}")
+    styles.append(f"\tlinkStyle {len(edges) + 1} {CONDITIONAL_EDGE}")
+    classes = [f"\tclassDef {role} {style}" for role, style in ROLE_STYLES.items()]
+    classes += [f"\tclass {node} {role};" for node, role in ROLES.items()]
+    classes.append("\tstyle legend fill:transparent,stroke:#9aa1c4,stroke-dasharray: 4 4")
+    classes.append("\tstyle f1 fill:transparent,stroke:transparent")
+    classes.append("\tstyle f2 fill:transparent,stroke:transparent")
+    classes.append("\tstyle c1 fill:transparent,stroke:transparent")
+    classes.append("\tstyle c2 fill:transparent,stroke:transparent")
+
+    out = lines[: last_edge + 1] + extra + styles + lines[last_edge + 1 :] + classes
+    return "\n".join(out)

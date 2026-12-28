@@ -14,7 +14,7 @@ cliente ─POST /tasks─► API ──LPUSH──► queue:tasks ──BRPOP─
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| `POST` | `/tasks` | Encola una solicitud (`{"query": "..."}`, 3–2000 caracteres). Responde `202` con `job_id`. |
+| `POST` | `/tasks` | Encola una solicitud (`{"query": "...", "language": "es"}`; `query` de 3 a 2000 caracteres; `language` es `es` o `en`, por defecto `es`). La respuesta y los textos del sistema salen en ese idioma. Responde `202` con `job_id`. |
 | `GET` | `/tasks/{id}` | Estado, resultado o error del job. |
 | `POST` | `/tasks/{id}/approve` | Decisión humana para un job en `WAITING_APPROVAL`. `409` si no lo está. |
 | `GET` | `/tasks` | Lista tus tareas (admin: todas). |
