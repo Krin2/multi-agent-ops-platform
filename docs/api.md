@@ -14,7 +14,7 @@ cliente ─POST /tasks─► API ──LPUSH──► queue:tasks ──BRPOP─
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| `POST` | `/tasks` | Encola una solicitud (`{"query": "...", "language": "es"}`; `query` de 3 a 2000 caracteres; `language` es `es` o `en`, por defecto `es`). La respuesta y los textos del sistema salen en ese idioma. Responde `202` con `job_id`. |
+| `POST` | `/tasks` | Encola una solicitud (`{"query": "...", "language": "es"}`; `query` de 3 a 2000 caracteres; `language` es `es` o `en`, por defecto `es`; `conversation_id` opcional, ver [Conversaciones](#conversaciones)). La respuesta y los textos del sistema salen en ese idioma. Responde `202` con `job_id`. |
 | `GET` | `/tasks/{id}` | Estado, resultado o error del job. |
 | `POST` | `/tasks/{id}/approve` | Decisión humana para un job en `WAITING_APPROVAL`. `409` si no lo está. |
 | `GET` | `/tasks` | Lista tus tareas (admin: todas). |
@@ -42,15 +42,43 @@ cuando el grafo se pausa esperando a una persona.
 ## Persistencia del grafo (checkpointer)
 
 El worker compila el grafo con `AsyncRedisSaver` (`worker/checkpointing.py`), que requiere **Redis
-Stack** (RediSearch + RedisJSON). Cada job usa su `job_id` como `thread_id`, de modo que:
+Stack** (RediSearch + RedisJSON). El `thread_id` es la **conversación** (`conversation_id`): una
+consulta nueva abre la suya (su `job_id`) y una repregunta reutiliza la de la anterior, de modo que:
 
 - el estado se guarda tras cada nodo y un worker reiniciado puede retomar el job;
+- una repregunta ve los mensajes previos del hilo; los aportes y advertencias de la consulta
+  anterior se descartan al empezar (`initial_state` abre con un marcador RESET);
 - un grafo pausado por una aprobación humana conserva su estado hasta que llega la decisión;
 - los checkpoints vencen a los `CHECKPOINT_TTL_MINUTES` (el TTL se renueva al leer).
 
 `tests/test_integration_redis.py` (marcada `integration`) comprueba que otra conexión recupera el
 estado y que los hilos están aislados. Se ejecuta con un Redis Stack accesible en `REDIS_TEST_URL`
 (por defecto `redis://localhost:16379/0`) y se omite si no lo hay.
+
+## Conversaciones
+
+`POST /tasks` devuelve `conversation_id`. Para repreguntar, envíalo en la consulta siguiente:
+
+```json
+{"query": "¿Y si pido 200 unidades?", "language": "es", "conversation_id": "<el de la tarea anterior>"}
+```
+
+- Solo el dueño puede continuar su conversación: con el id de otra persona, o inexistente, responde
+  `404` (no se revela si existe).
+- Si la última consulta sigue en curso o esperando aprobación responde `409`: el hilo es uno solo y
+  una consulta pausada en `interrupt()` debe resolverse primero.
+- El id debe tener 32 caracteres hexadecimales (`422` en otro caso). Una conversación se puede
+  retomar durante 7 días.
+- En Phoenix, `session.id` es la conversación: sus consultas aparecen agrupadas en una sesión.
+
+## Consumo y costo por tarea
+
+Cada job informa `usage`: `input_tokens`, `output_tokens`, `total_tokens` y `cost_usd`. Los tokens
+salen de los metadatos de cada modelo; el costo, de `LLM_PRICES` (USD por millón de tokens, por
+nombre de modelo, como `{"modelo": [entrada, salida]}`). Sin precio para un modelo, ese modelo suma
+tokens pero no costo y queda en `unpriced_models`: no se estima ningún valor. Una aprobación suma
+el consumo de la reanudación al de la ejecución original. El mismo dato va al span raíz
+(`job.tokens.input`, `job.tokens.output`, `job.cost_usd`).
 
 ## Todo es asíncrono
 

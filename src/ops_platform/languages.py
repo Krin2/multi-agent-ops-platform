@@ -42,6 +42,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "cifras sin respaldo en las herramientas: {numbers}",
         "en": "figures not backed by the tools: {numbers}",
     },
+    "contradiction": {
+        "es": "se contradice: dice que faltan datos de «{topic}» pero usa fuentes que los "
+        "aportan ({sources}); corrige o quita lo que no es cierto",
+        "en": "it contradicts itself: it says data on '{topic}' is missing but uses sources that "
+        "provide it ({sources}); fix or remove what is not true",
+    },
     "order_critical_reason": {
         "es": "Compra al proveedor por {total} USD: efecto secundario con costo.",
         "en": "Purchase from the supplier for {total} USD: a side effect with a cost.",

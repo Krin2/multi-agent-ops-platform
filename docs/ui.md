@@ -32,6 +32,10 @@ La pantalla de acceso incluye botones de **acceso rápido** para las cuentas dem
   banderas emoji) y se construye a partir de un registro. El idioma elegido también se envía con
   cada consulta (`language`): la respuesta del equipo de agentes y los textos del sistema salen en
   ese idioma. Una tarea ya enviada conserva el idioma con el que se creó.
+- **Repreguntar**: una tarea completada o rechazada tiene el botón *Repreguntar sobre esto*; las
+  consultas siguientes se envían con su `conversation_id`, mantienen el contexto y se marcan con ↳.
+  Un aviso sobre el formulario indica la conversación activa y *Nuevo tema* la deja.
+- **Consumo**: cada tarea muestra sus tokens y, si hay precios configurados, su costo en dólares.
 - **Ejemplo con aprobación**: el tercer ejemplo de la vista de tareas lleva la etiqueta *Requiere
   aprobación* y genera un ticket para el administrador (recorrido en el [README](../README.md#probar-una-aprobación-paso-a-paso)).
 

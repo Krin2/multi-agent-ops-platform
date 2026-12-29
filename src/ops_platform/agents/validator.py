@@ -56,6 +56,47 @@ def citations(answer: str, sources: set[str]) -> tuple[set[str], str]:
     return cited, rest
 
 
+# Tema que puede mencionar la respuesta -> prefijo de los ids de documento que lo respaldan.
+TOPICS = {
+    re.compile(r"\b(ventas?|facturaci[oó]n|sales|revenue)\b", re.IGNORECASE): ("VEN-",),
+    re.compile(r"\b(stock|inventario|inventory)\b", re.IGNORECASE): ("STK-",),
+    re.compile(r"\b(rese[nñ]as?|opiniones|reviews?)\b", re.IGNORECASE): ("RES-",),
+    re.compile(r"\b(pol[ií]ticas?|polic(?:y|ies))\b", re.IGNORECASE): ("POL-", "policies/"),
+}
+# "faltan datos", "no hay", "not found"...; no cuenta "faltan 103" (una cuenta, no un dato ausente).
+MISSING = re.compile(
+    r"\b(?:faltan?|falt[oó]|no hay|sin datos|no se (?:encontr\w+|pudo\w*|dispon\w+)|"
+    r"no (?:consta\w*|existe\w*|dispon\w+)|missing|no data|not found|unavailable|"
+    r"not available|no information)\b(?!\s+\d)",
+    re.IGNORECASE,
+)
+# Una falta acotada a un período ("sin datos del Q1 2026") no contradice datos de otro período.
+SCOPED = re.compile(
+    r"\bQ[1-4]\b|\b20\d\d\b|trimestre|quarter|\bmes\b|month|semana|week|per[ií]odo|period",
+    re.IGNORECASE,
+)
+SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n+")
+
+
+def contradictions(answer: str, available: set[str]) -> list[tuple[str, list[str]]]:
+    """Temas que la respuesta da por faltantes aunque haya fuentes de ese tema disponibles.
+
+    Ocurre cuando el sintetizador mezcla un aporte que dice «faltan datos» con otro que sí los
+    trae, y entrega ambas cosas a la vez. Devuelve (palabra del tema, fuentes que lo respaldan).
+    """
+    found: dict[str, list[str]] = {}
+    for raw in SENTENCE.split(answer):
+        sentence = re.sub(r"\[[^\]]*\]", " ", raw)  # los ids citados («POL-STOCK») no son el tema
+        if not MISSING.search(sentence) or SCOPED.search(sentence):
+            continue
+        for topic, prefixes in TOPICS.items():
+            mention = topic.search(sentence)
+            backing = sorted(s for s in available if s.startswith(prefixes))
+            if mention and backing:
+                found.setdefault(mention.group(0).lower(), backing)
+    return list(found.items())
+
+
 def check_answer(answer: str, state: OrchestratorState) -> list[str]:
     """Problemas encontrados; lista vacía si la respuesta se puede entregar."""
     contributions = [c for c in state["contributions"] if c["agent"] != "synthesizer"]
@@ -74,6 +115,10 @@ def check_answer(answer: str, state: OrchestratorState) -> list[str]:
     numbers = unsupported_numbers(text, evidence)
     if numbers:
         problems.append(msg("unsupported_numbers", lang, numbers=", ".join(numbers)))
+    # Fuentes con evidencia real: las de aportes que resultaron «ok».
+    backed = {s for c in contributions if c.get("status") == "ok" for s in c["sources"]}
+    for topic, backing in contradictions(answer, backed):
+        problems.append(msg("contradiction", lang, topic=topic, sources=", ".join(backing[:3])))
     return problems
 
 

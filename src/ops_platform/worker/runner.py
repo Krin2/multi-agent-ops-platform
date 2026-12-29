@@ -13,13 +13,15 @@ import asyncio
 import contextlib
 import logging
 
+from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langgraph.types import Command
 
 from ops_platform.graph import initial_state
 from ops_platform.infra import JobStore, QueueMessage, Status
 from ops_platform.languages import msg
-from ops_platform.observability import record_result, trace_job
+from ops_platform.observability import record_result, record_usage, trace_job
 from ops_platform.settings import Settings
+from ops_platform.worker.usage import merge, summarize
 
 logger = logging.getLogger(__name__)
 
@@ -57,18 +59,31 @@ async def run_job(
             if message.kind == "resume"
             else initial_state(job.query, job.language)
         )
-        config = {"configurable": {"thread_id": job_id}}
+        # El hilo del checkpointer es la conversación: así una repregunta ve el contexto anterior.
+        thread_id = job.conversation_id or job_id
+        meter = UsageMetadataCallbackHandler()
+        config = {"configurable": {"thread_id": thread_id}, "callbacks": [meter]}
         with trace_job(
-            job_id, job.query, message.kind, user_id=job.owner_id, user_role=job.owner_role
+            job_id,
+            job.query,
+            message.kind,
+            user_id=job.owner_id,
+            user_role=job.owner_role,
+            session_id=thread_id,
         ) as span:
             result = await asyncio.wait_for(
                 graph.ainvoke(graph_input, config), timeout=settings.job_timeout_seconds
             )
+            usage = merge(job.usage, summarize(meter.usage_metadata, settings.llm_prices))
+            record_usage(span, usage)
             interrupts = result.get("__interrupt__")
             if interrupts:
                 record_result(span, Status.WAITING_APPROVAL.value, "ESPERANDO APROBACIÓN HUMANA")
                 await store.update(
-                    job_id, status=Status.WAITING_APPROVAL, pending_approval=interrupts[0].value
+                    job_id,
+                    status=Status.WAITING_APPROVAL,
+                    pending_approval=interrupts[0].value,
+                    usage=usage,
                 )
                 return
             approval = result.get("approval")
@@ -81,6 +96,7 @@ async def run_job(
             result=result["final_answer"],
             approval=approval,
             order=result.get("order"),
+            usage=usage,
         )
     except asyncio.CancelledError:
         await store.update(job_id, status=Status.FAILED, error=msg("worker_stopped", job.language))

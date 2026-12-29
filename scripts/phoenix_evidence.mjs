@@ -37,6 +37,25 @@ async function allSpans() {
 const spans = await allSpans();
 const attr = (span, key) => span.attributes?.[key];
 
+// Precios en USD por millón de tokens, por modelo: LLM_PRICES='{"modelo":[entrada,salida]}'
+// (el mismo formato que usa el worker). Sin precios la tabla dice "n/d": nunca se estima un costo.
+const PRICES = process.env.LLM_PRICES ? JSON.parse(process.env.LLM_PRICES) : {};
+
+function costOf(root, inTrace) {
+  const recorded = attr(root, "job.cost_usd"); // lo registra el worker cuando hay precios
+  if (recorded != null) return Number(recorded);
+  let total = 0;
+  let priced = false;
+  for (const s of inTrace.filter((s) => s.span_kind === "LLM")) {
+    const price = PRICES[attr(s, "llm.model_name")];
+    if (!price) continue;
+    priced = true;
+    total += ((Number(attr(s, "llm.token_count.prompt")) || 0) * price[0] +
+      (Number(attr(s, "llm.token_count.completion")) || 0) * price[1]) / 1_000_000;
+  }
+  return priced ? total : null;
+}
+
 function summarize(jobId) {
   const roots = spans
     .filter((s) => s.name === "job" && attr(s, "job.id") === jobId)
@@ -54,6 +73,7 @@ function summarize(jobId) {
       toolCalls: inTrace.filter((s) => s.span_kind === "TOOL").length,
       promptTokens: tokens("llm.token_count.prompt"),
       completionTokens: tokens("llm.token_count.completion"),
+      costUsd: costOf(root, inTrace),
     };
   });
 }
@@ -123,15 +143,28 @@ const lines = [
   "Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y",
   "`node scripts/phoenix_evidence.mjs reporte.json`.",
   "",
-  "| # | Escenario | Estado | Duración | Llamadas LLM | Herramientas | Tokens (entrada / salida) |",
-  "|---|---|---|---:|---:|---:|---:|",
+  "| # | Escenario | Estado | Duración | Llamadas LLM | Herramientas | Tokens (entrada / salida) | Costo (USD) |",
+  "|---|---|---|---:|---:|---:|---:|---:|",
 ];
+let grandTotal = 0;
+let allPriced = rows.length > 0;
 rows.forEach((r, i) => {
   const sum = (key) => r.traces.reduce((s, t) => s + t[key], 0);
+  const costs = r.traces.map((t) => t.costUsd);
+  const priced = costs.length > 0 && costs.every((c) => c != null);
+  const cost = priced ? costs.reduce((s, c) => s + c, 0) : null;
+  allPriced &&= priced;
+  grandTotal += cost ?? 0;
   lines.push(
-    `| ${i + 1} | ${r.scenario} | ${r.status} | ${r.seconds} s | ${sum("llmCalls")} | ${sum("toolCalls")} | ${sum("promptTokens")} / ${sum("completionTokens")} |`,
+    `| ${i + 1} | ${r.scenario} | ${r.status} | ${r.seconds} s | ${sum("llmCalls")} | ${sum("toolCalls")} | ${sum("promptTokens")} / ${sum("completionTokens")} | ${cost == null ? "n/d" : cost.toFixed(4)} |`,
   );
 });
+lines.push(
+  "",
+  allPriced
+    ? `Costo total de los ${rows.length} recorridos: **${grandTotal.toFixed(4)} USD**, calculado con los precios de \`LLM_PRICES\` (USD por millón de tokens).`
+    : "Costo: n/d. Define `LLM_PRICES` (USD por millón de tokens, por modelo) para calcularlo; no se estima sin precios.",
+);
 rows.forEach((r, i) => {
   lines.push("", `## ${i + 1}. ${r.scenario}`, "", `**Consulta:** ${r.query}`, "");
   lines.push("**Respuesta:**", "", ...(r.result ?? "").split("\n").map((l) => `> ${l}`), "");

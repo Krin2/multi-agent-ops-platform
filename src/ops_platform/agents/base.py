@@ -41,6 +41,22 @@ def user_query(state: OrchestratorState) -> str:
     return next(m.text for m in reversed(state["messages"]) if isinstance(m, HumanMessage))
 
 
+def conversation_context(state: OrchestratorState, turns: int = 3, limit: int = 700) -> str:
+    """Resumen de los turnos anteriores de la conversación (vacío si es la primera consulta).
+
+    Con `conversation_id` el checkpointer conserva los mensajes; los agentes solo ven la consulta
+    actual, así que este texto les da el contexto para entender «¿y si pido 200?».
+    """
+    messages = list(state["messages"])
+    last_human = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+    lines = []
+    for message in messages[:last_human]:
+        who = "Usuario" if isinstance(message, HumanMessage) else "Respuesta"
+        if message.text.strip():
+            lines.append(f"{who}: {message.text.strip()[:limit]}")
+    return "\n".join(lines[-turns * 2 :])
+
+
 def document_ids(tool_results: list[str]) -> list[str]:
     """`id` de los documentos presentes en resultados JSON de búsqueda."""
     ids: dict[str, None] = {}

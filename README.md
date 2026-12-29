@@ -50,6 +50,10 @@ Una orden de reposición es una acción crítica: el grafo se pausa y espera a u
 3. Pulsa **Aprobar** (o **Rechazar**, con un comentario opcional). El worker reanuda el grafo desde el
    punto guardado en Redis y la tarea queda **Completada** con la orden emitida (o **Rechazada**).
 
+Cada tarea completada admite **Repreguntar sobre esto** (`conversation_id` en la API): la nueva
+consulta comparte el hilo del checkpointer y ve el contexto anterior. La tarjeta de cada tarea
+muestra sus tokens y, con `LLM_PRICES` definido en `.env`, su costo en dólares.
+
 El usuario no puede aprobar su propia solicitud: el endpoint `POST /tasks/{id}/approve` exige el
 rol de administrador. El texto de la respuesta sale en el idioma elegido al enviar la consulta
 (`language` en `POST /tasks`: `es` o `en`).
@@ -188,7 +192,7 @@ Más detalle en [docs/agents.md](docs/agents.md).
 | **LLM** | OpenAI con 3 intentos; si no responde, Anthropic con otros 3. Salida validada con Pydantic | [llm-layer](docs/llm-layer.md) |
 | **RAG** | Pinecone (principal) y Chroma (respaldo) con los mismos datos; BM25 + vectores + fusión RRF; rerank opcional; si fallan los embeddings, solo BM25 | [rag](docs/rag.md) |
 | **API y worker** | FastAPI encola y consulta; un worker aparte ejecuta el grafo. Estados, timeout, latido y transiciones atómicas | [api](docs/api.md) |
-| **Persistencia** | Redis Stack: jobs, cola, usuarios y checkpoints de LangGraph por `thread_id` | [api](docs/api.md) |
+| **Persistencia** | Redis Stack: jobs, cola, usuarios y checkpoints de LangGraph por conversación (`thread_id`), con AOF y versiones de imagen fijas | [api](docs/api.md) |
 | **Auth** | JWT + Argon2, roles admin/user, tareas aisladas por dueño | [auth](docs/auth.md) |
 | **Observabilidad** | Phoenix con OpenInference: un span raíz por job y todo el grafo debajo | [observability](docs/observability.md) |
 | **Interfaz** | HTML/CSS/JS sin build; tema claro/oscuro; español e inglés extensible | [ui](docs/ui.md) |

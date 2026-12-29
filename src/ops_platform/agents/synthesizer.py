@@ -2,7 +2,7 @@
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from ops_platform.agents.base import user_query
+from ops_platform.agents.base import conversation_context, user_query
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.state import OrchestratorState, contributions_from
 from ops_platform.languages import language_instruction
@@ -26,7 +26,10 @@ def make_synthesizer_node(models: AgentModels):
     writer = models.text()
 
     async def synthesizer(state: OrchestratorState) -> dict:
-        parts = [f"Solicitud del usuario: {user_query(state)}"]
+        parts = []
+        if previous := conversation_context(state):
+            parts.append(f"Conversación previa (contexto, no la repitas):\n{previous}")
+        parts.append(f"Solicitud del usuario: {user_query(state)}")
         for agent, title in (("research", "Investigación"), ("analyst", "Análisis")):
             found = contributions_from(state, agent)
             if found:

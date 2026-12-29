@@ -20,11 +20,15 @@ job                       (id del job, usuario, rol, estado final, entrada y sal
 ```
 
 Los atributos del span raíz son: `job.id`, `job.kind` (`run` o `resume`), `job.status`,
-`user.id`, `user.role`, `session.id` (= id del job, agrupa ejecución y reanudación en Phoenix),
-`input.value` y `output.value`. Un job fallido marca el span como `ERROR`.
+`user.id`, `user.role`, `session.id` (= la conversación: agrupa en Phoenix la ejecución, la
+reanudación y las repreguntas), `input.value` y `output.value`. Un job fallido marca el span como
+`ERROR`.
 
-Cada llamada al LLM y cada herramienta llevan además sus tokens, latencia y entradas/salidas, de
-modo que el costo de un job se calcula en Phoenix a partir de los tokens.
+Cada llamada al LLM y cada herramienta llevan además sus tokens, latencia y entradas/salidas. El
+span raíz suma el consumo del job (`job.tokens.input`, `job.tokens.output`) y, si `LLM_PRICES`
+define el precio de los modelos usados, su costo en dólares (`job.cost_usd`). La API lo devuelve
+en `usage` y la interfaz lo muestra en cada tarea. Sin precios se informan tokens y no costo.
+`scripts/phoenix_evidence.mjs` agrega la columna de costo a [la evidencia](evidence/e2e.md).
 
 ## Privacidad
 

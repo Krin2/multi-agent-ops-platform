@@ -24,9 +24,21 @@ Después: interfaz en <http://localhost:8000/>, documentación de la API en
 
 | Servicio | Imagen | Función |
 |---|---|---|
-| `redis` | `redis/redis-stack-server` | Estado de jobs, cola, usuarios y checkpoints del grafo (exige RediSearch + RedisJSON). |
-| `chroma` | `chromadb/chroma` | Base vectorial de respaldo (mismos datos que Pinecone). |
-| `phoenix` | `arizephoenix/phoenix` | Trazas y su interfaz. |
+| `redis` | `redis/redis-stack-server:7.4.0-v8` | Estado de jobs, cola, usuarios y checkpoints del grafo (exige RediSearch + RedisJSON). Con AOF activado. |
+| `chroma` | `chromadb/chroma:1.5.9` | Base vectorial de respaldo (mismos datos que Pinecone). |
+| `phoenix` | `arizephoenix/phoenix:version-23.0.0` | Trazas y su interfaz. |
+
+Las imágenes llevan versión fija para que el despliegue sea reproducible (una prueba rechaza
+`latest`); la de Chroma coincide con el cliente fijado en `pyproject.toml`. Para actualizarlas,
+cambia la etiqueta en `docker-compose.yml` y vuelve a ejecutar las pruebas de integración.
+
+### Persistencia de Redis
+
+Un volumen por sí solo no basta: sin AOF, Redis guarda snapshots ocasionales y un reinicio pierde lo
+escrito desde el último. El servicio arranca con `REDIS_ARGS="--appendonly yes --appendfsync
+everysec"`, que registra cada escritura (fsync por segundo): tareas, usuarios y checkpoints
+sobreviven a `docker compose restart` y a `down` + `up` (sin `-v`). En el peor caso se pierde el
+último segundo.
 | `ingest` | esta imagen | Indexa `data/knowledge` en Pinecone y Chroma y termina; el worker espera a que acabe. |
 | `api` | esta imagen | FastAPI: interfaz, endpoints, autenticación. |
 | `worker` | esta imagen | Ejecuta el grafo de agentes. Escalable: `docker compose up -d --scale worker=3`. |
@@ -69,5 +81,5 @@ va a confirmar.
 | El worker no arranca | La ingesta falló (clave de Pinecone/OpenAI inválida): `docker compose logs ingest`. |
 | Un job queda `FAILED` con "Tiempo excedido" | Sube `JOB_TIMEOUT_SECONDS`. |
 | Respuestas marcadas como degradadas | Pinecone o los embeddings no respondieron; ver [rag.md](rag.md). |
-| Phoenix responde 401 a las trazas | La imagen `latest` activa la autenticación; el compose la desactiva (`PHOENIX_ENABLE_AUTH=false`, solo para uso local). En un entorno real, configura auth y la clave de la API de Phoenix. |
+| Phoenix responde 401 a las trazas | La imagen de Phoenix activa la autenticación por defecto; el compose la desactiva (`PHOENIX_ENABLE_AUTH=false`, solo para uso local). En un entorno real, configura auth y la clave de la API de Phoenix. |
 | Sin trazas en Phoenix | Revisa `PHOENIX_COLLECTOR_ENDPOINT`; vacío las desactiva. |
