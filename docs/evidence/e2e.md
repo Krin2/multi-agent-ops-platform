@@ -4,13 +4,15 @@ Cinco recorridos reales contra la pila completa (API, worker, Redis Stack, Pinec
 Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y
 `node scripts/phoenix_evidence.mjs reporte.json`.
 
-| # | Escenario | Estado | Duración | Llamadas LLM | Herramientas | Tokens (entrada / salida) |
-|---|---|---|---:|---:|---:|---:|
-| 1 | Crecimiento de ventas y recomendación de stock | DONE | 36.3 s | 10 | 9 | 16719 / 2925 |
-| 2 | Consulta de política (solo RAG) | DONE | 16.2 s | 6 | 4 | 5725 / 846 |
-| 3 | Orden de reposición aprobada por un administrador | DONE | 42.5 s | 10 | 11 | 17969 / 3956 |
-| 4 | Orden rechazada por un administrador | REJECTED | 70.9 s | 14 | 17 | 32205 / 7253 |
-| 5 | Análisis de sentimiento de reseñas | DONE | 68.6 s | 25 | 11 | 32842 / 5601 |
+| # | Escenario | Estado | Duración | Llamadas LLM | Herramientas | Tokens (entrada / salida) | Costo (USD) |
+|---|---|---|---:|---:|---:|---:|---:|
+| 1 | Crecimiento de ventas y recomendación de stock | DONE | 38.4 s | 9 | 10 | 16191 / 3197 | 0.0032 |
+| 2 | Consulta de política (solo RAG) | DONE | 14.2 s | 6 | 4 | 5584 / 682 | 0.0009 |
+| 3 | Orden de reposición aprobada por un administrador | DONE | 77.1 s | 16 | 25 | 46606 / 7508 | 0.0168 |
+| 4 | Orden rechazada por un administrador | REJECTED | 78.9 s | 16 | 22 | 41127 / 7768 | 0.0160 |
+| 5 | Análisis de sentimiento de reseñas | DONE | 18.2 s | 9 | 3 | 7572 / 1308 | 0.0014 |
+
+Costo total de los 5 recorridos: **0.0384 USD**, calculado con los precios de `LLM_PRICES` (USD por millón de tokens).
 
 ## 1. Crecimiento de ventas y recomendación de stock
 
@@ -18,13 +20,13 @@ Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y
 
 **Respuesta:**
 
-> Conviene ampliar el stock: las ventas crecieron 18.5366%, de 410 a 486 unidades entre el segundo y el tercer trimestre de 2026, por encima del umbral de 10% [VEN-AROMA] [POL-STOCK].
+> Sí, conviene ampliar el stock. Las ventas crecieron 18.5366%, de 410 unidades en T2 2026 a 486 en T3 2026, superando el umbral de más de 10% [VEN-AROMA] [POL-STOCK].
 > 
-> La demanda esperada durante el plazo de reposición de 45 días es de 243 unidades, frente a 140 en stock; faltan 103 para cubrirla [POL-STOCK] [STK-AROMA]. Las reseñas disponibles son mayormente positivas [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-5] [RES-AROMA-4].
+> La demanda esperada durante los 45 días de reposición es 243 unidades, frente a 140 en stock; el faltante es 103 unidades. Las reseñas son mayormente positivas [STK-AROMA] [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5]. La recomendación no fija cuántas pedir; el proveedor exige un pedido mínimo de 50 unidades [suppliers/proveedores].
 
-**Traza (ejecución):** 62 spans, 10 llamadas al LLM, 9 herramientas, 35.0 s.
+**Traza (ejecución):** 62 spans, 9 llamadas al LLM, 10 herramientas, 37.1 s.
 
-![Traza 1 en Phoenix](traces/1-run-3e3efb36.png)
+![Traza 1 en Phoenix](traces/1-run-3eac6a4a.png)
 
 
 ## 2. Consulta de política (solo RAG)
@@ -33,13 +35,13 @@ Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y
 
 **Respuesta:**
 
-> Se aceptan devoluciones de productos sin uso dentro de los 30 días posteriores a la compra, con el embalaje original; el reembolso se realiza por el mismo medio de pago. [policies/devoluciones-y-garantia]
+> Puedes devolver un producto sin uso dentro de los 30 días posteriores a la compra, con su embalaje original; el reembolso se hace por el mismo medio de pago. [policies/devoluciones-y-garantia]
 > 
-> La garantía de fábrica es de 12 meses para cafeteras, termos y balanzas, y de 6 meses para molinillos. Si el producto llega roto o incompleto, avisa dentro de los 7 días desde la recepción y aporta fotos: se envía un reemplazo sin costo y no hace falta devolver la pieza dañada. El soporte tiene como objetivo responder inicialmente en 48 horas hábiles. [policies/devoluciones-y-garantia]
+> La garantía de fábrica es de 12 meses para cafeteras, termos y balanzas, y de 6 meses para molinillos; el plazo aplicable figura en la ficha del producto. Si llega roto o incompleto, avísanos dentro de los 7 días de recibido y envía fotos: te enviaremos un reemplazo sin costo y no tendrás que devolver la pieza dañada. [policies/devoluciones-y-garantia]
 
-**Traza (ejecución):** 37 spans, 6 llamadas al LLM, 4 herramientas, 14.7 s.
+**Traza (ejecución):** 37 spans, 6 llamadas al LLM, 4 herramientas, 12.9 s.
 
-![Traza 2 en Phoenix](traces/2-run-34ee1982.png)
+![Traza 2 en Phoenix](traces/2-run-c19fa7fd.png)
 
 
 ## 3. Orden de reposición aprobada por un administrador
@@ -48,23 +50,21 @@ Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y
 
 **Respuesta:**
 
-> Conclusión: recomiendo emitir una orden propuesta de 100 unidades de Aroma X a Distribuidora Andina. Las ventas subieron de 410 a 486 unidades entre los dos últimos trimestres, un crecimiento de 18.5366%; se cumplen los criterios de reposición de la política [VEN-AROMA] [POL-STOCK].
+> Recomiendo ampliar el stock: las ventas subieron de 410 unidades en T2 2026 a 486 en T3 2026, un aumento calculado de 18.5366% (≈18.54%), superior al umbral de POL-STOCK. La demanda estimada para los 45 días de reposición es 243 unidades, frente a 140 disponibles; las reseñas son mayormente positivas [VEN-AROMA] [POL-STOCK] [STK-AROMA] [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5].
 > 
-> La demanda estimada para los 45 días de reposición es 243 unidades, frente a un stock actual de 140; la orden propuesta quedaría 3 unidades por debajo de la brecha calculada [STK-AROMA] [POL-STOCK]. Las reseñas son mayormente positivas [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5].
+> Propongo una orden de reposición de 100 cafeteras Aroma X a Distribuidora Andina, plazo de entrega 45 días y costo de US$68 por unidad (US$6,800 en total). La cantidad supera el pedido mínimo de 50, pero stock y reposición sumarían 240 unidades, 3 por debajo de la demanda estimada. No consta SKU; el producto se identifica por su nombre y descripción. La orden queda propuesta para aprobación [suppliers/catalogo-proveedores-2026] [suppliers/proveedores] [products/cafetera-aroma-x] [STK-AROMA].
 > 
-> Proveedor: Distribuidora Andina; entrega en 45 días y pago a 30 días desde la recepción [suppliers/proveedores] [suppliers/catalogo-proveedores-2026]. La política respalda ampliar stock, pero no define el tamaño del pedido.
-> 
-> Orden OC-DA69D4A5 emitida: 100 unidades de Cafetera Aroma X por 6,800.00 USD (aprobada).
+> Orden OC-93BB6A81 emitida: 100 unidades de Cafetera Aroma X por 6,800.00 USD (aprobada).
 
-**Orden emitida:** OC-DA69D4A5 · 100 × Cafetera Aroma X · 6800 USD
+**Orden emitida:** OC-93BB6A81 · 100 × Cafetera Aroma X · 6800 USD
 
-**Traza (ejecución):** 72 spans, 10 llamadas al LLM, 11 herramientas, 39.9 s.
+**Traza (ejecución):** 126 spans, 16 llamadas al LLM, 25 herramientas, 73.4 s.
 
-![Traza 3 en Phoenix](traces/3-run-749ec670.png)
+![Traza 3 en Phoenix](traces/3-run-92c25bbb.png)
 
 **Traza (reanudación tras la aprobación):** 4 spans, 0 llamadas al LLM, 0 herramientas, 0.1 s.
 
-![Traza 3 en Phoenix](traces/3-resume-23f1722d.png)
+![Traza 3 en Phoenix](traces/3-resume-4eadeba9.png)
 
 
 ## 4. Orden rechazada por un administrador
@@ -73,19 +73,19 @@ Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y
 
 **Respuesta:**
 
-> Propongo aprobar la reposición de 50 cafeteras Aroma X a Distribuidora Andina (ventas@andina.example). Cumple el pedido mínimo de 50 unidades; el costo documentado es 3.400 dólares y el plazo, 45 días [VEN-AROMA] [suppliers/catalogo-proveedores-2026]. La orden debe pasar por aprobación administrativa antes de emitirse [policies/reposicion-de-stock].
+> Recomiendo reponer 50 cafeteras Aroma X con Distribuidora Andina, por 3.400 dólares; entrega en 45 días y pago a 30 días desde la recepción [products/cafetera-aroma-x] [suppliers/catalogo-proveedores-2026] [STK-AROMA]. La política se cumple: las ventas oficiales crecieron 18,5366%, por encima de 10%, y las reseñas son mayormente positivas [POL-STOCK] [VEN-AROMA] [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5].
 > 
-> Advertencia: no se encontró el SKU del producto [STK-AROMA]. Además, hay información contradictoria sobre la evaluación de conveniencia: constan ventas oficiales y reseñas [POL-STOCK] [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5], pero el análisis indica que esos datos faltan.
+> Advertencia: la demanda estimada durante la entrega es de 243 unidades; con 140 en stock y la reposición propuesta, quedarían 190, por lo que no se cubriría toda esa demanda [POL-STOCK] [STK-AROMA]. Una nota informal estima unas 600 unidades vendidas en el tercer trimestre de 2026, pero el dato oficial es 486 [NOTA-AROMA] [VEN-AROMA]. El catálogo establece que la orden se emite tras aprobación administrativa [suppliers/catalogo-proveedores-2026].
 > 
 > Orden de reposición rechazada por el aprobador; no se ejecutó ninguna acción. Motivo: Sin presupuesto este mes
 
-**Traza (ejecución):** 99 spans, 14 llamadas al LLM, 17 herramientas, 67.0 s.
+**Traza (ejecución):** 120 spans, 16 llamadas al LLM, 22 herramientas, 76.5 s.
 
-![Traza 4 en Phoenix](traces/4-run-dcf95ad6.png)
+![Traza 4 en Phoenix](traces/4-run-d3e6d0e2.png)
 
 **Traza (reanudación tras la aprobación):** 4 spans, 0 llamadas al LLM, 0 herramientas, 0.0 s.
 
-![Traza 4 en Phoenix](traces/4-resume-5e5bfa44.png)
+![Traza 4 en Phoenix](traces/4-resume-174adb2d.png)
 
 
 ## 5. Análisis de sentimiento de reseñas
@@ -94,9 +94,9 @@ Phoenix). Se generan con `E2E_REPORT=reporte.json pytest -m e2e tests/e2e` y
 
 **Respuesta:**
 
-> El 75.0% de las cuatro reseñas consultadas se clasifican como positivas [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5]. Los documentos no incluyen etiquetas de sentimiento; el porcentaje se basa en la clasificación de las reseñas proporcionadas.
+> El 75.0% de las reseñas disponibles de la cafetera Aroma X son positivas (3 de 4); 1 fue negativa y 0 neutras. [RES-AROMA-1] [RES-AROMA-2] [RES-AROMA-4] [RES-AROMA-5]
 
-**Traza (ejecución):** 124 spans, 25 llamadas al LLM, 11 herramientas, 67.5 s.
+**Traza (ejecución):** 48 spans, 9 llamadas al LLM, 3 herramientas, 16.9 s.
 
-![Traza 5 en Phoenix](traces/5-run-05543094.png)
+![Traza 5 en Phoenix](traces/5-run-fd2632af.png)
 

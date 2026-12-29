@@ -73,6 +73,19 @@ python scripts/check_secrets.py --history   # busca credenciales en todo el hist
 El hook `pre-commit` (`scripts/setup-hooks.ps1`) ejecuta el escáner de secretos sobre lo que se
 va a confirmar.
 
+## Regenerar la evidencia
+
+Con el stack levantado (`.\run.ps1`) y `LLM_PRICES` definido en `.env` (para que el costo salga en
+la tabla):
+
+```powershell
+$env:E2E_BASE_URL = "http://localhost:8000"; $env:E2E_REPORT = "reporte.json"
+pytest -m e2e tests/e2e                         # 5 recorridos reales (~4 min, unos centavos)
+node scripts/phoenix_evidence.mjs reporte.json  # capturas de Phoenix y docs/evidence/e2e.md
+```
+
+Si `LLM_PRICES` no está definido, la columna de costo dice «n/d»: el costo nunca se estima.
+
 ## Problemas frecuentes
 
 | Síntoma | Causa y solución |

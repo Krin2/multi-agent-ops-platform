@@ -14,6 +14,7 @@ Flujo: `validator` (respuesta aprobada) → `propose_action` → `approval` → 
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 
@@ -27,6 +28,8 @@ from ops_platform.agents.state import OrchestratorState
 from ops_platform.errors import OpsPlatformError
 from ops_platform.languages import language_instruction, msg
 from ops_platform.tools.knowledge import Retriever
+
+logger = logging.getLogger(__name__)
 
 MAX_ORDER_UNITS = 5000
 
@@ -79,11 +82,30 @@ async def stock_record(retriever: Retriever, product: str):
         for name, chunk in named
         if name and wanted and (wanted in name or name in wanted)
     }
-    return next(iter(partial.values())) if len(partial) == 1 else None
+    if len(partial) == 1:
+        return next(iter(partial.values()))
+    # Texto libre (la propia solicitud): vale si nombra, con al menos dos palabras seguidas, a un
+    # único producto ("Aroma X" dentro de "…las ventas de la Aroma X…").
+    mentioned = {name: chunk for name, chunk in named if name and _mentions(wanted, name.split())}
+    return next(iter(mentioned.values())) if len(mentioned) == 1 else None
+
+
+def _mentions(text: str, words: list[str]) -> bool:
+    grams = (" ".join(words[i:j]) for i in range(len(words)) for j in range(i + 2, len(words) + 1))
+    return any(re.search(rf"\b{re.escape(g)}\b", text) for g in grams)
 
 
 def _normalize(name: str) -> str:
     return " ".join(name.lower().split())
+
+
+def explicit_quantity(query: str) -> int | None:
+    """Cantidad de unidades que la persona escribió ("100 unidades"), si hay una sola."""
+    found = {
+        int(re.sub(r"[.,]", "", m.group(1)))
+        for m in re.finditer(r"(\d[\d.,]*)\s*(?:unidades|unid\b|units?)", query, re.IGNORECASE)
+    }
+    return found.pop() if len(found) == 1 else None
 
 
 async def build_proposal(
@@ -126,10 +148,19 @@ def make_propose_node(models: AgentModels, retriever: Retriever):
         lang = state.get("language")
         prompt = f"{PROMPT}\n{language_instruction(lang)} Aplica el idioma solo al motivo."
         draft = await proposer.ainvoke([SystemMessage(prompt), HumanMessage(context)])
-        proposal = await build_proposal(
-            retriever, draft.product, draft.quantity, draft.rationale, lang
-        )
+        query = user_query(state)
+        # Una cantidad escrita por la persona manda sobre la que infiere el modelo.
+        quantity = explicit_quantity(query) or draft.quantity
+        proposal = await build_proposal(retriever, draft.product, quantity, draft.rationale, lang)
+        if (
+            proposal is None
+        ):  # el nombre del modelo no resolvió: se busca el producto en la consulta
+            proposal = await build_proposal(retriever, query, quantity, draft.rationale, lang)
         if proposal is None:
+            logger.warning(
+                "Orden no generada",
+                extra={"product": draft.product[:80], "quantity": quantity},
+            )
             note = "\n\n" + msg("order_not_created", lang)
             return {"proposal": None, "final_answer": state["final_answer"] + note}
         return {"proposal": proposal}
