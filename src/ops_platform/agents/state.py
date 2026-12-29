@@ -1,11 +1,10 @@
 """Estado compartido del grafo.
 
 Cada especialista agrega un `Contribution` a `contributions`, así queda registrado
-quién aportó qué. Los campos con reducer (`operator.add`) acumulan; el resto se
+quién aportó qué. Los campos con reducer (`accumulate`) acumulan; el resto se
 reemplaza en cada actualización.
 """
 
-import operator
 from typing import Annotated, Literal
 
 from langchain_core.messages import HumanMessage
@@ -17,6 +16,23 @@ from ops_platform.languages import DEFAULT_LANGUAGE, normalize
 AgentName = Literal["research", "analyst", "synthesizer"]
 Route = Literal["research", "analyst", "synthesize"]
 Status = Literal["ok", "needs_data", "error"]
+
+
+RESET = "__reset__"
+
+
+def accumulate(left: list, right: list) -> list:
+    """Reducer de listas que acumulan dentro de una consulta y se vacían al empezar otra.
+
+    En una conversación el checkpointer conserva el estado entre consultas; sin esto, los aportes
+    de la pregunta anterior contarían como si fueran de la nueva. `initial_state` abre cada
+    consulta con un marcador RESET que descarta lo acumulado.
+    """
+    if right and (
+        right[0] == RESET or (isinstance(right[0], dict) and right[0].get("agent") == RESET)
+    ):
+        return list(right[1:])
+    return [*left, *right]
 
 
 class Contribution(TypedDict):
@@ -37,11 +53,11 @@ class OrchestratorState(MessagesState):
 
     next_agent: Route
     instruction: str
-    contributions: Annotated[list[Contribution], operator.add]
+    contributions: Annotated[list[Contribution], accumulate]
     feedback: str
     step_count: int
     revisions: dict[str, int]
-    warnings: Annotated[list[str], operator.add]
+    warnings: Annotated[list[str], accumulate]
     final_answer: str
     task_completed: bool
     proposal: dict | None  # acción crítica propuesta (orden de reposición)
@@ -57,11 +73,11 @@ def initial_state(query: str, language: str = DEFAULT_LANGUAGE) -> OrchestratorS
         "messages": [HumanMessage(query)],
         "next_agent": "research",
         "instruction": "",
-        "contributions": [],
+        "contributions": [{"agent": RESET}],  # type: ignore[list-item]
         "feedback": "",
         "step_count": 0,
         "revisions": {},
-        "warnings": [],
+        "warnings": [RESET],
         "final_answer": "",
         "task_completed": False,
         "proposal": None,

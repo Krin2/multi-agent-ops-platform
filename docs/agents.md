@@ -26,7 +26,18 @@ El modelo propone y el código decide (`apply_guards`): no se puede sintetizar s
 analizar (salvo en consultas de solo datos o políticas: el Supervisor marca `analysis_needed=false` y,
 si la investigación quedó `ok`, el Analista se omite), cada agente tiene `MAX_REVISIONS` reintentos, y el grafo se corta a los `MAX_STEPS` pasos.
 El validador rechaza una respuesta con fuentes que nadie consultó o cifras que ninguna herramienta
-produjo; tras agotar los reintentos la entrega va marcada con una advertencia.
+produjo, o que **se contradice**: da por faltante un dato (ventas, stock, reseñas, política) mientras
+usa fuentes de ese mismo tema; tras agotar los reintentos la entrega va marcada con una advertencia.
+La contradicción se busca por oración, ignora los ids citados y no cuenta «faltan 103 unidades»
+(una cuenta) ni una falta acotada a un período («sin datos del Q1 2026»).
+
+## Conversaciones
+
+Una repregunta (`conversation_id` en `POST /tasks`) comparte el hilo del checkpointer con las
+anteriores. Los agentes siguen viendo solo la consulta actual, así que el supervisor, el
+sintetizador y el proponente reciben además un resumen de los últimos turnos
+(`conversation_context`). Los aportes y advertencias acumulados se reinician con cada consulta.
+Detalles en [api.md](api.md#conversaciones).
 
 ## Herramienta `search_knowledge`
 

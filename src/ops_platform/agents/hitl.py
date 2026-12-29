@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
-from ops_platform.agents.base import user_query
+from ops_platform.agents.base import conversation_context, user_query
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.state import OrchestratorState
 from ops_platform.errors import OpsPlatformError
@@ -116,8 +116,10 @@ def make_propose_node(models: AgentModels, retriever: Retriever):
 
     async def propose_action(state: OrchestratorState) -> dict:
         analysis = [c["output"] for c in state["contributions"] if c["agent"] == "analyst"]
+        previous = conversation_context(state)
         context = (
-            f"Solicitud del usuario: {user_query(state)}\n\n"
+            (f"Conversación previa:\n{previous}\n\n" if previous else "")
+            + f"Solicitud del usuario: {user_query(state)}\n\n"
             f"Análisis:\n{analysis[-1] if analysis else '(sin análisis)'}\n\n"
             f"Respuesta entregada:\n{state['final_answer']}"
         )

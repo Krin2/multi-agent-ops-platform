@@ -21,6 +21,15 @@ class TaskRequest(BaseModel):
         description="Idioma de la respuesta y de los textos del sistema (es, en)",
     )
 
+    conversation_id: str | None = Field(
+        default=None,
+        pattern=r"^[a-f0-9]{32}$",
+        description=(
+            "Identificador de una conversación existente (el `conversation_id` de una tarea "
+            "anterior) para repreguntar con su contexto; sin valor se abre una conversación nueva"
+        ),
+    )
+
     _check_language = field_validator("language")(_supported)
 
 
@@ -28,6 +37,7 @@ class TaskAccepted(BaseModel):
     job_id: str
     status: Status
     status_url: str
+    conversation_id: str | None = None  # para repreguntar: envíalo en la siguiente consulta
 
 
 class ApprovalRequest(BaseModel):

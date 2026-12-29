@@ -5,6 +5,7 @@
 - `queue:tasks`         lista FIFO (LPUSH + BRPOP) con los trabajos pendientes.
 - `jobs:index`          conjunto ordenado por fecha con todos los jobs (vista del administrador).
 - `owner:{id}:jobs`     el mismo índice, por dueño.
+- `conv:{id}:owner`     dueño de una conversación; `conv:{id}:last` su última consulta.
 
 Los checkpoints de LangGraph viven en otras claves, gestionadas por `AsyncRedisSaver`.
 """
@@ -22,8 +23,9 @@ from ops_platform.infra.models import TERMINAL, Job, KnowledgeStatus, QueueMessa
 
 QUEUE_KEY = "queue:tasks"
 INDEX_KEY = "jobs:index"
-JSON_FIELDS = ("pending_approval", "approval", "order")
+JSON_FIELDS = ("pending_approval", "approval", "order", "usage")
 KB_KEY = "kb:status"
+CONVERSATION_TTL = 7 * 86400  # una conversación se puede retomar durante una semana
 
 
 def now() -> str:
@@ -69,6 +71,7 @@ class JobStore:
         owner_id: str | None = None,
         owner_role: str | None = None,
         language: str = "es",
+        conversation_id: str | None = None,
     ) -> None:
         stamp = now()
         fields = {
@@ -78,6 +81,7 @@ class JobStore:
             "owner_id": owner_id,
             "owner_role": owner_role,
             "language": language,
+            "conversation_id": conversation_id,
             "created_at": stamp,
             "updated_at": stamp,
         }
@@ -87,7 +91,24 @@ class JobStore:
             pipe.zadd(INDEX_KEY, {job_id: time.time()})
             if owner_id:
                 pipe.zadd(self.owner_key(owner_id), {job_id: time.time()})
+            if conversation_id:
+                pipe.set(f"conv:{conversation_id}:owner", owner_id or "", ex=CONVERSATION_TTL)
+                pipe.set(f"conv:{conversation_id}:last", job_id, ex=CONVERSATION_TTL)
             await pipe.execute()
+
+    async def conversation_owner(self, conversation_id: str) -> str | None:
+        """Dueño de la conversación, o None si no existe (o venció)."""
+        return await self.redis.get(f"conv:{conversation_id}:owner")
+
+    async def conversation_busy(self, conversation_id: str) -> bool:
+        """¿La última consulta sigue en curso o esperando aprobación?
+
+        Una conversación comparte un único hilo del checkpointer: dos consultas a la vez
+        mezclarían su estado, y una pausada en `interrupt()` debe resolverse primero.
+        """
+        last = await self.redis.get(f"conv:{conversation_id}:last")
+        job = await self.get(last) if last else None
+        return job is not None and job.status not in TERMINAL
 
     async def update(self, job_id: str, **fields) -> None:
         """Actualiza campos. `status` acepta un `Status`; un valor None se ignora."""

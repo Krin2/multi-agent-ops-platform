@@ -55,14 +55,16 @@ def trace_job(
     *,
     user_id: str | None = None,
     user_role: str | None = None,
+    session_id: str | None = None,
 ) -> Iterator[Span]:
+    """`session_id` agrupa en Phoenix las consultas de una conversación (por defecto, el job)."""
     tracer = (_provider or trace.get_tracer_provider()).get_tracer(TRACER_NAME)
     attributes = {
         "openinference.span.kind": "CHAIN",
         "input.value": query,
         "job.id": job_id,
         "job.kind": kind,
-        "session.id": job_id,
+        "session.id": session_id or job_id,
     }
     if user_id:
         attributes["user.id"] = user_id
@@ -83,6 +85,14 @@ def record_result(span: Span, status: str, output: str = "", **attributes: str |
         span.set_attribute("output.value", output)
     for key, value in attributes.items():
         span.set_attribute(key, value)
+
+
+def record_usage(span: Span, usage: dict) -> None:
+    """Tokens y costo (USD) acumulados del job, en el span raíz."""
+    span.set_attribute("job.tokens.input", usage["input_tokens"])
+    span.set_attribute("job.tokens.output", usage["output_tokens"])
+    if usage.get("cost_usd") is not None:
+        span.set_attribute("job.cost_usd", usage["cost_usd"])
 
 
 def flush() -> None:

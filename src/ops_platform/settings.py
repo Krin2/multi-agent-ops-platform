@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=30.0, gt=0)
     # Vacío = temperatura por defecto del modelo. Algunos modelos solo admiten su valor por defecto.
     llm_temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    # Precio en USD por millón de tokens, por nombre de modelo: {"modelo": [entrada, salida]}.
+    # Sin precios el sistema informa tokens pero no costo; nunca se estima uno.
+    llm_prices: dict[str, tuple[float, float]] = Field(default_factory=dict)
 
     # --- Base vectorial ---
     vector_backend: VectorBackend = "pinecone"

@@ -19,7 +19,11 @@ x-app: &app
 
 services:
   redis:
-    image: redis/redis-stack-server:latest # RediSearch + RedisJSON: los exige el checkpointer
+    image: redis/redis-stack-server:7.4.0-v8 # RediSearch + RedisJSON: los exige el checkpointer
+    environment:
+      # Sin AOF, Redis solo guarda snapshots ocasionales: un reinicio perdería tareas, usuarios
+      # y checkpoints aunque el volumen exista. Con AOF se escribe cada operación (fsync/seg).
+      REDIS_ARGS: "--appendonly yes --appendfsync everysec"
     volumes: [redis-data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -28,7 +32,7 @@ services:
       retries: 10
 
   chroma:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9 # misma versión que el cliente fijado en pyproject.toml
     volumes: [chroma-data:/data]
     healthcheck:
       test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/8000' || exit 1"]
@@ -37,7 +41,7 @@ services:
       retries: 10
 
   phoenix:
-    image: arizephoenix/phoenix:latest
+    image: arizephoenix/phoenix:version-23.0.0
     ports: ["6006:6006"] # interfaz de trazas
     volumes: [phoenix-data:/mnt/data]
     environment:

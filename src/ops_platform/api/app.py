@@ -120,15 +120,30 @@ def create_app(
         jobs: Annotated[JobStore, Depends(get_store)],
     ) -> TaskAccepted:
         job_id = uuid.uuid4().hex
+        conversation_id = body.conversation_id or job_id  # sin id previo, se abre una conversación
+        if body.conversation_id:
+            # 404 (y no 403) para no revelar que la conversación existe a quien no es su dueño.
+            if await jobs.conversation_owner(conversation_id) != principal.id:
+                raise HTTPException(404, "Conversación no encontrada.")
+            if await jobs.conversation_busy(conversation_id):
+                raise HTTPException(
+                    409, "La conversación tiene una consulta en curso o pendiente de aprobación."
+                )
         await jobs.create(
             job_id,
             body.query,
             owner_id=principal.id,
             owner_role=principal.role.value,
             language=body.language,
+            conversation_id=conversation_id,
         )
         await jobs.enqueue(QueueMessage(job_id=job_id))
-        return TaskAccepted(job_id=job_id, status=Status.PENDING, status_url=f"/tasks/{job_id}")
+        return TaskAccepted(
+            job_id=job_id,
+            status=Status.PENDING,
+            status_url=f"/tasks/{job_id}",
+            conversation_id=conversation_id,
+        )
 
     @app.get("/tasks", response_model=list[Job], tags=["tasks"])
     async def list_tasks(

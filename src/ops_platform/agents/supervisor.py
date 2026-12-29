@@ -9,7 +9,7 @@ from collections import Counter
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from ops_platform.agents.base import user_query
+from ops_platform.agents.base import conversation_context, user_query
 from ops_platform.agents.models import AgentModels
 from ops_platform.agents.state import Contribution, OrchestratorState, Route
 from ops_platform.languages import msg
@@ -117,7 +117,10 @@ def apply_guards(
 
 def describe(state: OrchestratorState) -> str:
     """Contexto del Supervisor: la solicitud y el resumen de cada aporte, sin el historial."""
-    lines = [f"Solicitud del usuario: {user_query(state)}", "", "Aportes:"]
+    lines = []
+    if previous := conversation_context(state):
+        lines += ["Conversación previa (solo como contexto de la solicitud actual):", previous, ""]
+    lines += [f"Solicitud del usuario: {user_query(state)}", "", "Aportes:"]
     for c in state["contributions"]:
         tools = ", ".join(t.split("(")[0] for t in c["tool_calls"]) or "ninguna"
         lines.append(

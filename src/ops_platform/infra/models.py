@@ -29,6 +29,7 @@ class Job(BaseModel):
     owner_id: str | None = None
     owner_role: str | None = None
     language: str = "es"  # idioma en el que se redacta lo que lee el usuario
+    conversation_id: str | None = None  # hilo del checkpointer: varias consultas comparten contexto
     created_at: str
     updated_at: str
     result: str | None = None
@@ -36,6 +37,7 @@ class Job(BaseModel):
     pending_approval: dict | None = None
     approval: dict | None = None
     order: dict | None = None
+    usage: dict | None = None  # tokens y costo en USD de la ejecución (ver `worker.usage`)
     trace_id: str | None = None
     vector_backend: str | None = None
     degraded: bool = False

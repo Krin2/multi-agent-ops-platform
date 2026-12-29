@@ -49,6 +49,25 @@ def test_compose_defines_the_full_stack():
     assert "service_completed_successfully" in compose  # el worker espera a la ingesta
 
 
+def test_compose_pins_image_versions():
+    images = re.findall(r"^\s+image:\s*(\S+)", read("docker-compose.yml"), re.MULTILINE)
+    assert images, "el compose no declara imágenes"
+    for image in images:
+        tag = image.partition(":")[2]
+        assert tag and tag != "latest", f"{image}: fija una versión para que sea reproducible"
+
+
+def test_redis_persists_every_write_to_disk():
+    compose = read("docker-compose.yml")
+    assert "REDIS_ARGS" in compose and "--appendonly yes" in compose
+
+
+def test_chroma_image_matches_the_pinned_client():
+    pyproject = read("pyproject.toml")
+    client = re.search(r'"chromadb==([\d.]+)"', pyproject)
+    assert client and f"chromadb/chroma:{client.group(1)}" in read("docker-compose.yml")
+
+
 def test_compose_and_scripts_contain_no_credentials():
     for name in ("docker-compose.yml", "Dockerfile", "run.sh", "run.ps1"):
         text = read(name)

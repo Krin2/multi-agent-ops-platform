@@ -98,7 +98,7 @@ async def test_worker_completes_a_job(store):
     await run_job(QueueMessage(job_id="j1"), graph, store, SETTINGS)
     job = await store.get("j1")
     assert job.status == Status.DONE and job.result == "respuesta"
-    assert graph.inputs[0][1] == {"configurable": {"thread_id": "j1"}}
+    assert graph.inputs[0][1]["configurable"] == {"thread_id": "j1"}
 
 
 async def test_worker_marks_errors_and_timeouts_as_failed(store):

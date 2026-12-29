@@ -58,7 +58,9 @@ export const api = {
   demoAccounts: () => request("GET", "/auth/demo-accounts"),
   tasks: () => request("GET", "/tasks?limit=100"),
   task: (id) => request("GET", `/tasks/${id}`),
-  createTask: (query, language) => request("POST", "/tasks", { query, language }),
+  me: () => request("GET", "/auth/me"),
+  createTask: (query, language, conversationId) =>
+    request("POST", "/tasks", { query, language, conversation_id: conversationId ?? null }),
   approve: (id, approved, comment) =>
     request("POST", `/tasks/${id}/approve`, { approved, comment }),
   kbStatus: () => request("GET", "/kb/status"),
