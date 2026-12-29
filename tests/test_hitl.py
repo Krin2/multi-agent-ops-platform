@@ -8,7 +8,7 @@ from langgraph.types import Command
 import scenarios
 from conftest import make_settings
 from fakes import FakeRetriever, call, scripted
-from ops_platform.agents.hitl import build_proposal, requests_action
+from ops_platform.agents.hitl import build_proposal, explicit_quantity, requests_action
 from ops_platform.graph import AgentModels, build_graph, initial_state
 
 SETTINGS = make_settings()
@@ -56,6 +56,43 @@ async def test_an_abbreviated_product_name_still_resolves_to_the_stock_record(na
     assert proposal is not None and proposal["product"] == "Cafetera Aroma X"
 
 
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Analiza las ventas y genera una orden de 100 unidades", 100),
+        ("Create a restock order for 1,500 units", 1500),
+        ("Pide 50 unidades o 60 unidades", None),  # ambigua: se queda con la del modelo
+        ("Genera una orden de reposición", None),
+    ],
+)
+def test_explicit_quantity_is_read_from_the_request(query, expected):
+    assert explicit_quantity(query) == expected
+
+
+async def test_the_product_can_be_found_in_the_request_text():
+    retriever = FakeRetriever()
+    text = "Analiza las ventas de la cafetera Aroma X y genera una orden"
+    proposal = await build_proposal(retriever, text, 100, "motivo")
+    assert proposal is not None and proposal["product"] == "Cafetera Aroma X"
+    assert await build_proposal(retriever, "genera una orden de 100 unidades", 100, "x") is None
+
+
+async def test_a_wrong_product_name_from_the_model_is_recovered_from_the_request():
+    model = scripted(
+        scenarios.decide("research"),
+        *scenarios.research(),
+        scenarios.decide("analyst"),
+        *scenarios.analysis("486 - 410", "Se vendieron 76 unidades más."),
+        scenarios.decide("synthesize"),
+        AIMessage("Las ventas subieron 76 unidades [VEN-AROMA]."),
+        call("OrderProposal", product="Producto que no existe", quantity=7, rationale="Crecen."),
+    )
+    paused = await graph_for(model).ainvoke(initial_state(ORDER_QUERY), THREAD)
+    proposal = paused["__interrupt__"][0].value["proposal"]
+    assert proposal["product"] == "Cafetera Aroma X"
+    assert proposal["quantity"] == 100  # la cantidad escrita (100) manda sobre la del modelo (7)
+
+
 async def test_an_unrelated_or_empty_product_is_not_guessed():
     assert await build_proposal(FakeRetriever(), "Molinillo Zeta", 10, "x") is None
     assert await build_proposal(FakeRetriever(), "", 10, "x") is None
@@ -98,8 +135,11 @@ async def test_anything_but_an_explicit_true_counts_as_rejection(resume):
 
 
 async def test_invalid_proposal_ends_without_pausing():
+    # Ni el modelo ni la consulta identifican un producto de la base: no se adivina.
     graph = graph_for(critical_model(product="Cosa Inexistente"))
-    done = await graph.ainvoke(initial_state(ORDER_QUERY), THREAD)
+    done = await graph.ainvoke(
+        initial_state("Genera una orden de reposición de 100 unidades."), THREAD
+    )
     assert "__interrupt__" not in done
     assert "No se generó la orden" in done["final_answer"]
 

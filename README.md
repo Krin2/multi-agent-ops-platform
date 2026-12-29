@@ -205,7 +205,8 @@ La organización por capas y sus reglas de dependencia (verificadas por una prue
 ## Evidencia
 
 - **Cinco recorridos reales** de punta a punta (ventas con recomendación, política, orden aprobada,
-  orden rechazada, análisis de sentimiento), con la traza de cada uno en Phoenix:
+  orden rechazada, análisis de sentimiento), con la traza de cada uno en Phoenix y su duración,
+  tokens y costo en dólares (los cinco suman unos 0,04 USD con los precios configurados):
   [docs/evidence/e2e.md](docs/evidence/e2e.md). Se repiten con `pytest -m e2e tests/e2e`.
 - **Calidad de la recuperación** sobre 25 preguntas con respuesta conocida (`rag evaluate`), con la
   limitación de que el corpus es pequeño:
